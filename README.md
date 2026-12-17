@@ -6,19 +6,32 @@ Asks where to save each download and files it there, straight from the browser.
 Browsers can only write to their own Downloads folder, so the extension uses a small
 native helper (`native_host/log_saver_host.py`) to do the work.
 
-## The "Save download" dialog
+## The "Save download" panel
 
 Opens when a download finishes (every download by default; limit it in the popup,
-for example `.zip, .dat`). It appears **over the page you are on**, in the same browser
-window. Where a page can't host it (`chrome://` / `edge://` pages, the web store, the
-PDF viewer, pages that block frames) it opens as a **new tab next to the current one**.
-Several downloads at once are shown one after another.
+for example `.zip, .dat`). Choose how it appears in the popup under **Show as**:
 
-If you already picked where a file goes (with **Save as…**, or the browser's *Ask where
-to save each file* setting) and saved it **outside your default download folder**, no
-dialog appears. The default folder is the Windows Downloads folder plus any default
-folder set in Chrome / Edge settings. Turn this off in the popup with
-*Skip if I already chose the folder*.
+- **Sidebar** (default): docked to the right edge of the page you are on. The page
+  stays visible and usable; nothing is dimmed or blocked.
+- **Small window**: a compact window at the top-right of the browser window.
+
+Pages that can't host the sidebar (`chrome://` / `edge://` pages, the web store, the
+PDF viewer, pages that block frames) get the small window. Several downloads at once
+are shown one after another. (The browser's built-in side panel can't be used: browsers
+only let an extension open it from a click, not when a download finishes.)
+
+**The panel stays away when the browser already handles the location:**
+
+- the browser is set to **Ask where to save each file before downloading**
+  (`edge://settings/downloads` / `chrome://settings/downloads`, or the
+  `PromptForDownloadLocation` policy), so it showed its own Save As, or
+- the file was saved **outside the default download folder** (e.g. *Save link as…*).
+  The default folder is the Windows Downloads folder plus any default set in
+  Chrome / Edge settings or the `DownloadDirectory` policy.
+
+Turn this off in the popup with *Stay out of the way when the browser picks the
+location*. When the browser asks for every file, the popup says so, since Log Saver
+will then never appear; turn the browser setting off to use Log Saver instead.
 
 - **File card**: name, size and the site it came from.
 - **What should happen?** (zips): **Extract as logs** (default) lists only `logs`
@@ -42,7 +55,7 @@ from Downloads. Existing files are never overwritten: saved files get ` (2)`,
 extracted logs a `-2` tag. The ` (1)` the browser adds to a name already in Downloads
 is dropped. Each save is recorded in `log_saver.log` in the project folder.
 
-The toolbar popup turns the dialog on/off, sets which file types it asks about, lists
+The toolbar popup turns the panel on/off, picks Sidebar or Small window, sets which file types it asks about, lists
 recent folders (click one to open it) and shows whether the helper is connected.
 
 The theme is blue and orange on white, or on black when Windows / the browser is in dark mode.
@@ -88,5 +101,5 @@ Remove with `log_saver\uninstall.ps1` and by removing the extension in each brow
 
 - "Extract as logs" only accepts folders named `logs`; plain saves accept any existing folder.
 - A bad zip is left in Downloads and the error is shown.
-- Showing the dialog over pages needs the extension's *site access* to be "On all sites"
-  (the default). If you restrict it, the dialog opens as a tab instead.
+- The sidebar needs the extension's *site access* to be "On all sites"
+  (the default). If you restrict it, the small window is used instead.

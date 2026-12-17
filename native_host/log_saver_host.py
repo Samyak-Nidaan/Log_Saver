@@ -17,9 +17,11 @@ Messages (JSON, length-prefixed, per the native messaging protocol):
   {"cmd": "save", "src": ..., "dest": <folder>, "action": "move"|"logs", "ext": ".json"?}
       -> {"ok": true, "out": <folder written to>, "files": [<names>]}
   {"cmd": "open", "path": <folder>, "sub": "Extracted"?}  -> {"ok": true}
-  {"cmd": "dirs"}  -> {"ok": true, "downloads": [<default download folders>]}
-      The Windows Downloads folder plus any default folder set in Chrome / Edge
-      profiles. A download saved anywhere else was placed there by the user.
+  {"cmd": "dirs"}  -> {"ok": true, "downloads": [<default download folders>],
+                       "asks": {"chrome": bool, "edge": bool}}
+      downloads: the Windows Downloads folder plus any default folder set in
+      Chrome / Edge settings or policy; a file saved anywhere else was placed by
+      the user. asks: the browser is set to ask where to save each file.
 """
 import json
 import logging
@@ -181,29 +183,68 @@ def windows_downloads() -> Path | None:
         ctypes.windll.ole32.CoTaskMemFree(ptr)
 
 
-def browser_download_dirs() -> list[Path]:
-    """Default download folders set in Chrome / Edge settings, every profile."""
+BROWSERS = {
+    # name: (profile folder under %LOCALAPPDATA%, policy key under HKLM/HKCU)
+    "chrome": (r"Google\Chrome\User Data", r"Software\Policies\Google\Chrome"),
+    "edge": (r"Microsoft\Edge\User Data", r"Software\Policies\Microsoft\Edge"),
+}
+
+
+def read_policy(key: str, name: str):
+    """A browser policy value (machine policy wins over user policy), or None."""
+    if sys.platform != "win32":
+        return None
+    import winreg
+
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, key) as k:
+                return winreg.QueryValueEx(k, name)[0]
+        except OSError:
+            continue
+    return None
+
+
+def browser_download_settings(name: str) -> tuple[list[Path], bool]:
+    """(default download folders, asks where to save each file) for one browser.
+
+    Reads every profile's Preferences ("Ask where to save each file before
+    downloading" is download.prompt_for_download) and the browser's policies,
+    which override the profile settings.
+    """
+    profiles, policy_key = BROWSERS[name]
+    dirs, asks = [], False
     local = os.environ.get("LOCALAPPDATA")
-    if not local:
-        return []
-    found = []
-    for base in (r"Google\Chrome\User Data", r"Microsoft\Edge\User Data"):
-        for prefs in Path(local, base).glob("*/Preferences"):
+    if local:
+        for prefs in Path(local, profiles).glob("*/Preferences"):
             try:
-                d = json.loads(prefs.read_text(encoding="utf-8")).get("download", {}).get("default_directory")
+                dl = json.loads(prefs.read_text(encoding="utf-8")).get("download", {})
             except (OSError, ValueError):
                 continue
-            if d:
-                found.append(Path(d))
-    return found
+            if dl.get("default_directory"):
+                dirs.append(Path(dl["default_directory"]))
+            asks = asks or bool(dl.get("prompt_for_download"))
+
+    policy_dir = read_policy(policy_key, "DownloadDirectory")
+    if policy_dir:
+        dirs = [Path(os.path.expandvars(str(policy_dir)))]
+    policy_ask = read_policy(policy_key, "PromptForDownloadLocation")
+    if policy_ask is not None:
+        asks = bool(policy_ask)
+    return dirs, asks
 
 
-def download_dirs() -> list[str]:
-    dirs = [windows_downloads() or Path.home() / "Downloads", *browser_download_dirs()]
+def download_settings() -> dict:
+    """Default download folders (all browsers) and, per browser, whether it asks where to save."""
+    dirs = [windows_downloads() or Path.home() / "Downloads"]
+    asks = {}
+    for name in BROWSERS:
+        b_dirs, asks[name] = browser_download_settings(name)
+        dirs += b_dirs
     unique = {}
     for d in dirs:
         unique.setdefault(os.path.normcase(str(d)), str(d))
-    return list(unique.values())
+    return {"downloads": list(unique.values()), "asks": asks}
 
 
 def browse(initial: str | None) -> str | None:
@@ -227,7 +268,7 @@ def handle(msg: dict) -> dict:
                 "logs": [str(p) for p in logs]}
 
     if cmd == "dirs":
-        return {"ok": True, "downloads": download_dirs()}
+        return {"ok": True, **download_settings()}
 
     if cmd == "browse":
         return {"ok": True, "path": browse(msg.get("initial"))}

@@ -7,7 +7,7 @@ import {
 const params = new URLSearchParams(location.search);
 const src = params.get("src") || "";
 const downloadId = Number(params.get("id"));
-const mode = params.get("mode") || "window"; // embed (over a page) | tab | window
+const mode = params.get("mode") || "window"; // sidebar (docked in a page) | window (small window)
 const fileName = baseName(src);
 const fileExt = extOf(src);
 const isZip = fileExt === ".zip";
@@ -34,11 +34,11 @@ let visible = []; // folder rows in display order, for arrow keys
 let busy = false;
 
 document.body.classList.add(mode);
-if (mode === "embed") parent.postMessage({ logSaver: "ready" }, "*");
+if (mode === "sidebar") parent.postMessage({ logSaver: "ready" }, "*");
 
 function closeChooser() {
-  if (mode === "embed") parent.postMessage({ logSaver: "close" }, "*");
-  else chrome.tabs.getCurrent((t) => (t ? chrome.tabs.remove(t.id) : window.close()));
+  if (mode === "sidebar") parent.postMessage({ logSaver: "close" }, "*");
+  else chrome.windows.getCurrent((w) => (w ? chrome.windows.remove(w.id) : window.close()));
 }
 
 function showStatus(text, kind = "info") {

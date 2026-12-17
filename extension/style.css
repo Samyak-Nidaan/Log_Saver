@@ -82,11 +82,14 @@ kbd {
 
 /* ---------- chooser layout ---------- */
 body.chooser { height: 100vh; overflow: hidden; }
-body.chooser.tab { background: var(--surface); height: auto; min-height: 100vh; overflow: auto; padding: 32px 16px; }
 .card { display: flex; flex-direction: column; height: 100vh; background: var(--bg); }
-body.tab .card {
-  height: min(760px, calc(100vh - 64px)); max-width: 600px; margin: 0 auto;
-  border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden;
+/* sidebar + small window are both narrow: one column, compact spacing */
+@media (max-width: 480px) {
+  .body { padding: 12px 14px 4px; gap: 12px; }
+  .foot { padding: 10px 14px 12px; }
+  .status { margin: 0 14px; }
+  .head { padding-left: 14px; }
+  .foot .row { flex-wrap: wrap; }
 }
 
 .head {
@@ -237,3 +240,10 @@ body.popup { width: 360px; }
 .dot.ok { background: var(--ok); }
 .dot.err { background: var(--err); }
 .conn.err { color: var(--err); }
+.segmented { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segmented label { flex: 1; text-align: center; padding: 7px 10px; cursor: pointer; border-right: 1px solid var(--border); }
+.segmented label:last-child { border-right: 0; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented label:has(input:checked) { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--orange); outline-offset: -2px; }
+#browser-asks { color: var(--orange-text); background: var(--orange-soft); padding: 8px 10px; border-radius: 8px; }

@@ -9,7 +9,8 @@ export const DEFAULTS = {
   v: VERSION,
   enabled: true, // show the chooser for downloads
   exts: "*", // "*" = every download, or a comma-separated list like ".zip,.dat"
-  skipChosen: true, // no dialog when the file was saved outside the default download folder
+  skipChosen: true, // no chooser when the browser asked where to save, or the file is outside Downloads
+  display: "sidebar", // "sidebar" (docked in the page) | "window" (small window)
   recent: [], // most recently used folders, newest first
   zipAction: "logs", // "logs" = extract as logs, "move" = keep the zip as-is
   datType: ".json", // last type chosen for .dat files ("" = keep .dat)

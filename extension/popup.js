@@ -33,6 +33,28 @@ async function init() {
   $("enabled").addEventListener("change", (e) => setSettings({ enabled: e.target.checked }));
   $("skip-chosen").addEventListener("change", (e) => setSettings({ skipChosen: e.target.checked }));
   $("exts").addEventListener("change", (e) => setSettings({ exts: e.target.value.trim() || "*" }));
+  for (const r of document.querySelectorAll('input[name="display"]')) {
+    r.checked = r.value === settings.display;
+    r.addEventListener("change", () => setSettings({ display: r.value }));
+  }
+
+  // Tell the user when the browser's own "ask where to save" setting keeps the panel away.
+  const isEdge = /\bEdg\//.test(navigator.userAgent);
+  const showAsks = async () => {
+    const note = $("browser-asks");
+    note.hidden = true;
+    if (!$("skip-chosen").checked) return;
+    try {
+      const { asks } = await callHost({ cmd: "dirs" });
+      if (!asks?.[isEdge ? "edge" : "chrome"]) return;
+      const page = isEdge ? "edge://settings/downloads" : "chrome://settings/downloads";
+      note.textContent = `This browser asks where to save each file, so Log Saver stays hidden. ` +
+        `To use Log Saver instead, turn off "Ask where to save each file" in ${page}.`;
+      note.hidden = false;
+    } catch { /* helper status is shown below */ }
+  };
+  $("skip-chosen").addEventListener("change", showAsks);
+  showAsks();
   $("clear").addEventListener("click", async () => {
     await setSettings({ recent: [] });
     renderRecent([]);
