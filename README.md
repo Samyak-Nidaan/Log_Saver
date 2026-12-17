@@ -14,6 +14,12 @@ window. Where a page can't host it (`chrome://` / `edge://` pages, the web store
 PDF viewer, pages that block frames) it opens as a **new tab next to the current one**.
 Several downloads at once are shown one after another.
 
+If you already picked where a file goes (with **Save as…**, or the browser's *Ask where
+to save each file* setting) and saved it **outside your default download folder**, no
+dialog appears. The default folder is the Windows Downloads folder plus any default
+folder set in Chrome / Edge settings. Turn this off in the popup with
+*Skip if I already chose the folder*.
+
 - **File card**: name, size and the site it came from.
 - **What should happen?** (zips): **Extract as logs** (default) lists only `logs`
   folders; the zip is extracted into `<logs>\Extracted` and the files renamed

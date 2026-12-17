@@ -17,6 +17,9 @@ Messages (JSON, length-prefixed, per the native messaging protocol):
   {"cmd": "save", "src": ..., "dest": <folder>, "action": "move"|"logs", "ext": ".json"?}
       -> {"ok": true, "out": <folder written to>, "files": [<names>]}
   {"cmd": "open", "path": <folder>, "sub": "Extracted"?}  -> {"ok": true}
+  {"cmd": "dirs"}  -> {"ok": true, "downloads": [<default download folders>]}
+      The Windows Downloads folder plus any default folder set in Chrome / Edge
+      profiles. A download saved anywhere else was placed there by the user.
 """
 import json
 import logging
@@ -156,6 +159,53 @@ def extract_logs(src: Path, folder: Path) -> tuple[Path, list[Path]]:
     return out, written
 
 
+def windows_downloads() -> Path | None:
+    """The Downloads known folder (follows OneDrive / moved-folder redirection)."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    import uuid
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("d1", wintypes.DWORD), ("d2", wintypes.WORD), ("d3", wintypes.WORD), ("d4", ctypes.c_ubyte * 8)]
+
+    u = uuid.UUID("374DE290-123F-4565-9164-39C4925E467B")  # FOLDERID_Downloads
+    guid = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
+    ptr = ctypes.c_wchar_p()
+    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(ptr)) != 0:
+        return None
+    try:
+        return Path(ptr.value)
+    finally:
+        ctypes.windll.ole32.CoTaskMemFree(ptr)
+
+
+def browser_download_dirs() -> list[Path]:
+    """Default download folders set in Chrome / Edge settings, every profile."""
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        return []
+    found = []
+    for base in (r"Google\Chrome\User Data", r"Microsoft\Edge\User Data"):
+        for prefs in Path(local, base).glob("*/Preferences"):
+            try:
+                d = json.loads(prefs.read_text(encoding="utf-8")).get("download", {}).get("default_directory")
+            except (OSError, ValueError):
+                continue
+            if d:
+                found.append(Path(d))
+    return found
+
+
+def download_dirs() -> list[str]:
+    dirs = [windows_downloads() or Path.home() / "Downloads", *browser_download_dirs()]
+    unique = {}
+    for d in dirs:
+        unique.setdefault(os.path.normcase(str(d)), str(d))
+    return list(unique.values())
+
+
 def browse(initial: str | None) -> str | None:
     import tkinter
     from tkinter import filedialog
@@ -175,6 +225,9 @@ def handle(msg: dict) -> dict:
         folders, logs = list_folders()
         return {"ok": True, "root": str(ROOT), "folders": [str(p) for p in folders],
                 "logs": [str(p) for p in logs]}
+
+    if cmd == "dirs":
+        return {"ok": True, "downloads": download_dirs()}
 
     if cmd == "browse":
         return {"ok": True, "path": browse(msg.get("initial"))}

@@ -29,7 +29,9 @@ async function init() {
   const settings = await getSettings();
   $("enabled").checked = settings.enabled;
   $("exts").value = settings.exts;
+  $("skip-chosen").checked = settings.skipChosen;
   $("enabled").addEventListener("change", (e) => setSettings({ enabled: e.target.checked }));
+  $("skip-chosen").addEventListener("change", (e) => setSettings({ skipChosen: e.target.checked }));
   $("exts").addEventListener("change", (e) => setSettings({ exts: e.target.value.trim() || "*" }));
   $("clear").addEventListener("click", async () => {
     await setSettings({ recent: [] });
