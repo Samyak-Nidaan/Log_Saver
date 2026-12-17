@@ -34,10 +34,8 @@ location*. When the browser asks for every file, the popup says so, since Log Sa
 will then never appear; turn the browser setting off to use Log Saver instead.
 
 - **File card**: name, size and the site it came from.
-- **What should happen?** (zips): **Extract as logs** (default) lists only `logs`
-  folders; the zip is extracted into `<logs>\Extracted` and the files renamed
-  `Client_yyyyMMdd_HHmmss.ext` (`_2`, `_3`… for extra files, `.dat` → `.log`), same as
-  `zip_watcher.py`. **Keep as a zip** saves the `.zip` to any folder.
+- **What should happen?** (zips): **Extract as logs** or **Keep as a zip**; see
+  [Zip file downloads](#zip-file-downloads).
 - **Save as type** (`.dat` files): Keep .dat, .json, .xml, .txt, .log, .csv, or type any
   other. The last choice is remembered (first time: `.json`). Other files have it behind
   **Change file type…**.
@@ -59,6 +57,58 @@ The toolbar popup turns the panel on/off, picks Sidebar or Small window, sets wh
 recent folders (click one to open it) and shows whether the helper is connected.
 
 The theme is blue and orange on white, or on black when Windows / the browser is in dark mode.
+
+## Zip file downloads
+
+When a `.zip` finishes downloading, the panel asks **What should happen?**
+
+| Choice | Where it can go | What you get |
+|---|---|---|
+| **Extract as logs** (default) | Only folders named `logs` (any client, any depth) | The files inside, renamed, in `<logs>\Extracted` |
+| **Keep as a zip** | Any folder (or **Browse…**) | The `.zip` itself, unchanged |
+
+Your last choice is remembered for the next zip. For **Extract as logs** the panel
+pre-selects the `logs` folder of the client named in the file (`acme_logs.zip` →
+Acme-Corp › logs), otherwise the last one you used.
+
+### Extract as logs
+
+This does what `zip_watcher.py` did:
+
+1. The zip is unpacked into a temporary folder inside `<logs>\Extracted`
+   (created if missing), so nothing half-written ever shows up there.
+2. Every file in the zip is kept, including files in subfolders, which are
+   flattened into `Extracted`. System junk is skipped: `__MACOSX\`, `.DS_Store`, `Thumbs.db`.
+3. Files are renamed `<zip name>_<yyyyMMdd>_<HHmmss>`, with the time of extraction.
+   Files are numbered in path order: the first has no number, then `_2`, `_3`…
+4. `.dat` files become `.log`; other types keep their extension.
+5. The zip is deleted from Downloads.
+
+Example: `Acme-Corp.zip` containing `server.dat`, `app\worker.dat`, `notes.txt` and a
+`__MACOSX\` folder, extracted into `Acme-Corp\logs` at 15:51:43 on 17 Dec 2026:
+
+```
+Acme-Corp\logs\Extracted\
+├── Acme-Corp_20261217_155143.log      <- app\worker.dat
+├── Acme-Corp_20261217_155143_2.txt    <- notes.txt
+└── Acme-Corp_20261217_155143_3.log    <- server.dat
+```
+
+- **Client name** = the zip's file name. Name the zip after the client
+  (`Acme-Corp.zip`) to get `Acme-Corp_…` files. The ` (1)` the browser adds to a
+  repeated download (`Acme-Corp (1).zip`) is dropped.
+- **Same client, same second**: nothing is overwritten. The second batch gets a `-2`
+  tag (`Acme-Corp_20261217_155143-2.log`, `…-2_2.txt`, …).
+- **Bad or empty zip**: nothing is extracted, the zip stays in Downloads, and the
+  panel shows the error.
+- **Browse…** works too, but the folder you pick must be named `logs`.
+
+### Keep as a zip
+
+The `.zip` is moved, unchanged, into the folder you pick and removed from Downloads.
+If a zip with that name is already there, the new one is saved as `Acme-Corp (2).zip`.
+File types can't be changed for zips. (If `zip_watcher.py` is still running and you
+keep a zip in a `logs` folder, the watcher will extract it.)
 
 ## Install (per user, per machine)
 
@@ -99,7 +149,6 @@ Remove with `log_saver\uninstall.ps1` and by removing the extension in each brow
 
 ## Notes
 
-- "Extract as logs" only accepts folders named `logs`; plain saves accept any existing folder.
-- A bad zip is left in Downloads and the error is shown.
+- Plain saves accept any existing folder; "Extract as logs" only folders named `logs`.
 - The sidebar needs the extension's *site access* to be "On all sites"
   (the default). If you restrict it, the small window is used instead.
