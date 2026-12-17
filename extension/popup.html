@@ -14,18 +14,10 @@
     <label class="switch">
       <span>
         <div class="label" style="margin:0">Ask where to save downloads</div>
-        <div class="hint">Shows the Save panel when a download finishes.</div>
+        <div class="hint">Shows the Save panel when a download starts, and saves it straight into the folder you pick.</div>
       </span>
       <input type="checkbox" id="enabled" role="switch">
     </label>
-    <label class="switch" style="margin-top:12px">
-      <span>
-        <div class="label" style="margin:0">Stay out of the way when the browser picks the location</div>
-        <div class="hint">No panel when the browser asks where to save each file, or the file was saved outside Downloads.</div>
-      </span>
-      <input type="checkbox" id="skip-chosen" role="switch">
-    </label>
-    <div class="hint" id="browser-asks" hidden style="margin-top:8px"></div>
   </div>
 
   <div class="section">
@@ -40,7 +32,7 @@
   <div class="section">
     <div class="label">File types to ask about</div>
     <input type="text" class="input" id="exts" placeholder="*">
-    <div class="hint">* = every download, or a list like <b>.zip, .dat</b></div>
+    <div class="hint">* = every download, or a list like <b>.zip, .dat</b>. Others go to <b>_Unfiled</b>.</div>
   </div>
 
   <div class="section">
@@ -52,7 +44,9 @@
   </div>
 
   <div class="section">
-    <div class="conn" id="conn"><span class="dot"></span><span id="conn-text">Checking helper&hellip;</span></div>
+    <div class="conn" id="conn"><span class="dot"></span><span id="conn-text">Checking&hellip;</span></div>
+    <div class="hint" id="pending" hidden style="margin-top:6px"></div>
+    <button class="btn" id="setup" style="margin-top:10px">Setup&hellip;</button>
   </div>
 
   <script type="module" src="popup.js"></script>

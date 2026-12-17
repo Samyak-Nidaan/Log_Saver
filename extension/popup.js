@@ -1,4 +1,4 @@
-import { callHost, getSettings, setSettings, shortPath } from "./common.js";
+import { getSettings, send, setSettings, shortPath } from "./common.js";
 
 const $ = (id) => document.getElementById(id);
 let root = "";
@@ -15,56 +15,43 @@ function renderRecent(recent) {
     box.replaceChildren(Object.assign(document.createElement("div"), { className: "hint", textContent: "None yet." }));
     return;
   }
-  box.replaceChildren(...recent.map((f) => {
-    const b = Object.assign(document.createElement("button"), {
-      textContent: shortPath(f, root).split(/[\\/]/).join(" › "),
-      title: `Open ${f}`,
-    });
-    b.addEventListener("click", () => callHost({ cmd: "open", path: f }).catch((e) => setConn(false, e.message)));
-    return b;
-  }));
+  box.replaceChildren(...recent.map((f) => Object.assign(document.createElement("div"), {
+    className: "recent-item",
+    textContent: shortPath(f, root).split(/[\\/]/).join(" › "),
+    title: f,
+  })));
 }
 
 async function init() {
   const settings = await getSettings();
   $("enabled").checked = settings.enabled;
   $("exts").value = settings.exts;
-  $("skip-chosen").checked = settings.skipChosen;
   $("enabled").addEventListener("change", (e) => setSettings({ enabled: e.target.checked }));
-  $("skip-chosen").addEventListener("change", (e) => setSettings({ skipChosen: e.target.checked }));
   $("exts").addEventListener("change", (e) => setSettings({ exts: e.target.value.trim() || "*" }));
   for (const r of document.querySelectorAll('input[name="display"]')) {
     r.checked = r.value === settings.display;
     r.addEventListener("change", () => setSettings({ display: r.value }));
   }
-
-  // Tell the user when the browser's own "ask where to save" setting keeps the panel away.
-  const isEdge = /\bEdg\//.test(navigator.userAgent);
-  const showAsks = async () => {
-    const note = $("browser-asks");
-    note.hidden = true;
-    if (!$("skip-chosen").checked) return;
-    try {
-      const { asks } = await callHost({ cmd: "dirs" });
-      if (!asks?.[isEdge ? "edge" : "chrome"]) return;
-      const page = isEdge ? "edge://settings/downloads" : "chrome://settings/downloads";
-      note.textContent = `This browser asks where to save each file, so Log Saver stays hidden. ` +
-        `To use Log Saver instead, turn off "Ask where to save each file" in ${page}.`;
-      note.hidden = false;
-    } catch { /* helper status is shown below */ }
-  };
-  $("skip-chosen").addEventListener("change", showAsks);
-  showAsks();
   $("clear").addEventListener("click", async () => {
     await setSettings({ recent: [] });
     renderRecent([]);
   });
+  $("setup").addEventListener("click", () => chrome.runtime.openOptionsPage());
 
   try {
-    const r = await callHost({ cmd: "list" });
-    root = r.root;
-    setConn(true, `Helper connected · ${r.folders.length} folders, ${r.logs.length} logs folders`);
-    $("conn").title = root;
+    const st = await send("log-saver-status");
+    root = st.downloadDir || "";
+    if (st.error) setConn(false, st.error);
+    else if (!st.setUp) setConn(false, "Not set up yet: choose your project folder.");
+    else if (st.access !== "granted") setConn(false, `Needs access to "${st.name}" again: open Setup.`);
+    else if (!st.downloadDir) setConn(false, `Downloads don't go to "${st.name}" yet: open Setup.`);
+    else setConn(true, `Filing into ${st.name}`);
+    $("conn").title = st.downloadDir || "";
+    $("setup").classList.toggle("primary", $("conn").classList.contains("err"));
+    if (st.pending) {
+      $("pending").textContent = `${st.pending} download${st.pending === 1 ? " is" : "s are"} waiting to be filed until access is allowed.`;
+      $("pending").hidden = false;
+    }
   } catch (e) {
     setConn(false, e.message);
   }

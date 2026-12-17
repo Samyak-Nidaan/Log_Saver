@@ -1,6 +1,5 @@
 import {
-  TYPE_PRESETS, baseName, callHost, extOf, getSettings, guessFolder,
-  normExt, shortPath, stemOf,
+  TYPE_PRESETS, baseName, extOf, getSettings, guessFolder, normExt, send, shortPath, stemOf,
 } from "./common.js";
 
 // ---------- context ----------
@@ -25,7 +24,6 @@ let settings;
 let root = "";
 let allFolders = [];
 let logsFolders = [];
-let browsed = []; // picked with Browse...
 let action = "move"; // "move" | "logs"
 let newType = ""; // "" = keep the file's own type
 let selected = "";
@@ -33,12 +31,19 @@ let suggested = "";
 let visible = []; // folder rows in display order, for arrow keys
 let busy = false;
 let waiting = false; // folder chosen, download still running
+let decided = false; // a save was sent: closing no longer files it as unfiled
+let extracted = false;
 let state = "complete"; // the download's state: in_progress | complete | interrupted
 
 document.body.classList.add(mode);
 if (mode === "sidebar") parent.postMessage({ logSaver: "ready" }, "*");
 
+// Keep the download held while this panel is open (it's released to _Unfiled otherwise).
+send("log-saver-ping").catch(() => {});
+setInterval(() => send("log-saver-ping").catch(() => {}), 10000);
+
 function closeChooser() {
+  if (!decided) send("log-saver-unfiled", { id: downloadId }).catch(() => {});
   if (mode === "sidebar") parent.postMessage({ logSaver: "close" }, "*");
   else chrome.windows.getCurrent((w) => (w ? chrome.windows.remove(w.id) : window.close()));
 }
@@ -94,7 +99,6 @@ async function watchDownload() {
     const from = new URL(item.referrer || item.finalUrl || item.url).hostname;
     if (from) bits.push(`from ${from}`);
   } catch { /* data: / blob: urls */ }
-  if (state === "complete") bits.push(waiting || $("main").hidden ? "" : "in Downloads");
   $("meta").textContent = bits.filter(Boolean).join(" · ");
   $("progress").hidden = state !== "in_progress";
   if (state === "in_progress" && item.totalBytes > 0) {
@@ -219,9 +223,9 @@ function renderFolders() {
   if (!selected || (action === "logs" && !inList(selected))) selected = suggested;
 
   // Recent pills: quick one-click picks that fit the current action.
-  const recent = [...browsed, ...settings.recent]
+  const recent = settings.recent
     .filter((f, i, a) => a.findIndex((x) => same(x, f)) === i)
-    .filter((f) => (action === "logs" ? inList(f) : true))
+    .filter(inList)
     .slice(0, 6);
   $("recent").replaceChildren(...recent.map((f) => {
     const p = el("button", { type: "button", className: "pill", title: f, textContent: pieces(f).join(" › ") });
@@ -243,14 +247,12 @@ function renderFolders() {
     box.append(el("div", { className: "group", textContent: title }));
     for (const f of items) { box.append(folderRow(f)); visible.push(f); }
   };
-  const extra = browsed.filter((b) => !inList(b) && match(b));
-  section("Picked with Browse", extra);
   section(action === "logs" ? "Logs folders" : "All folders", list.filter(match));
 
   if (!visible.length) {
     box.append(el("div", {
       className: "empty",
-      textContent: words.length ? "No folder matches. Try fewer words or Browse…"
+      textContent: words.length ? "No folder matches. Try fewer words."
         : action === "logs" ? `No "logs" folders under ${root}.` : "No folders found.",
     }));
   }
@@ -261,7 +263,6 @@ function renderFolders() {
 function renderSummary() {
   const s = $("summary");
   $("save").disabled = busy || waiting || !selected || state === "interrupted";
-  $("open").disabled = !selected;
   if (!selected) {
     s.replaceChildren("Choose a folder.");
     $("save").textContent = "Save";
@@ -281,85 +282,65 @@ function renderSummary() {
   if (waiting) $("save").textContent = "Waiting for download…";
 }
 
-async function browseFolder() {
-  try {
-    showStatus("Pick a folder in the window that opened…");
-    const { path } = await callHost({ cmd: "browse", initial: selected || root });
-    showStatus("");
-    if (!path) return;
-    if (action === "logs" && baseName(path).toLowerCase() !== "logs") {
-      showStatus(`Logs can only be extracted into a folder named "logs".\nPicked: ${path}`, "err");
-      return;
-    }
-    browsed = [path, ...browsed.filter((b) => !same(b, path))];
-    $("search").value = "";
-    selected = path;
-    renderFolders();
-  } catch (e) {
-    showStatus(e.message, "err");
-  }
-}
-
 // ---------- save ----------
 
-// The background script does the save: right away if the download has finished,
-// otherwise the moment it does (even if this panel is closed by then).
+// The background script tells the browser to write the download straight into the
+// chosen folder (or moves it there, if it was already released). Zips are extracted
+// once they finish. The panel can be closed meanwhile.
 async function save() {
   if (!selected || busy || waiting || state === "interrupted") return;
   busy = true;
   renderSummary();
-  const request = { cmd: "save", src, dest: selected, action };
+  const request = { dest: selected, action };
   if (action === "move" && !isZip && newType) request.ext = newType;
   showStatus(state === "in_progress" ? "" : action === "logs" ? "Extracting…" : "Saving…");
   try {
-    const res = await chrome.runtime.sendMessage({ type: "log-saver-save", id: downloadId, request });
-    if (res?.error) throw new Error(res.error);
-    if (res?.queued) {
+    const res = await send("log-saver-save", { id: downloadId, request });
+    decided = true;
+    if (res.queued) {
       waiting = true;
       showWaiting();
     } else {
       showDone(res.done);
     }
   } catch (e) {
-    showStatus(e.message, "err");
+    showError(e);
   } finally {
     busy = false;
     renderSummary();
   }
 }
 
+function showError(e) {
+  showStatus(e.message, "err");
+  $("access-row").hidden = !(e.code === "need-access" || e.code === "not-set-up");
+}
+
 function showWaiting() {
   const where = pieces(selected).join(" › ");
   showStatus(
-    `${action === "logs" ? "Will extract into" : "Will save to"} ${where} as soon as the download ` +
-    "finishes. You can close this panel; it will still be filed.",
+    `${action === "logs" ? "Will extract into" : "Saving to"} ${where} ` +
+    `${action === "logs" ? "as soon as the download finishes" : "while it downloads"}. ` +
+    "You can close this panel.",
     "info",
   );
-  $("skip").textContent = "Don't file it";
-  $("skip").title = "Cancel: leave the file in Downloads when it finishes";
-  $("close").title = "Close (the file will still be filed)";
-}
-
-// "Don't file it" while waiting: drop the job, the file stays in Downloads.
-async function skip() {
-  if (waiting) {
-    await chrome.runtime.sendMessage({ type: "log-saver-cancel", id: downloadId }).catch(() => {});
-  }
-  closeChooser();
+  $("skip").hidden = true;
+  $("close").title = "Close (the download is still filed)";
 }
 
 chrome.runtime.onMessage?.addListener((msg) => {
   if (msg?.type !== "log-saver-result" || msg.id !== downloadId) return;
   waiting = false;
   if (msg.error) {
-    showStatus(msg.error, "err");
+    showError(msg);
     renderSummary();
   } else {
     showDone(msg.done);
   }
 });
 
-function showDone({ out, files, note }) {
+function showDone({ out, files, note, extracted: unzipped }) {
+  extracted = !!unzipped;
   showStatus(note || "", note ? "warn" : "info");
   $("main").hidden = true;
   $("foot").hidden = true;
@@ -370,7 +351,8 @@ function showDone({ out, files, note }) {
   $("done-where").textContent = shortPath(out, root).split(/[\\/]/).join(" › ");
   $("done-where").title = out;
   $("done-files").replaceChildren(...files.map((f) => el("li", { textContent: f })));
-  $("done-open").onclick = () => callHost({ cmd: "open", path: out }).catch((e) => showStatus(e.message, "err"));
+  $("done-open").textContent = extracted ? "Open project folder" : "Show in folder";
+  $("done-open").onclick = () => send("log-saver-show", { id: downloadId, extracted }).catch((e) => showStatus(e.message, "err"));
   $("done-close").focus();
 }
 
@@ -382,11 +364,11 @@ async function init() {
   if (isZip) renderZip();
   else renderTypes();
   try {
-    ({ root, folders: allFolders, logs: logsFolders } = await callHost({ cmd: "list" }));
+    ({ root, folders: allFolders, logs: logsFolders } = await send("log-saver-folders"));
     renderFolders();
   } catch (e) {
     $("folders").replaceChildren(el("div", { className: "empty", textContent: "Folders unavailable." }));
-    showStatus(e.message, "err");
+    showError(e);
   }
   $("search").focus();
 }
@@ -407,13 +389,10 @@ $("search").addEventListener("keydown", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeChooser();
 });
-$("browse").addEventListener("click", browseFolder);
 $("save").addEventListener("click", save);
-$("skip").addEventListener("click", skip);
+$("skip").addEventListener("click", closeChooser);
 $("close").addEventListener("click", closeChooser);
 $("done-close").addEventListener("click", closeChooser);
-$("open").addEventListener("click", () => {
-  if (selected) callHost({ cmd: "open", path: selected }).catch((e) => showStatus(e.message, "err"));
-});
+$("access").addEventListener("click", () => send("log-saver-setup").catch(() => {}));
 
 init();

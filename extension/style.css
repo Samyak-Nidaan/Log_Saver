@@ -250,3 +250,23 @@ body.popup { width: 360px; }
 .status.warn { background: var(--orange-soft); color: var(--orange-text); }
 .filecard progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--orange); }
 .filecard progress[hidden] { display: none; }
+
+/* ---------- setup page ---------- */
+body.setup { background: var(--surface); min-height: 100vh; margin: 0; padding: 32px 16px; }
+.setup-card { max-width: 640px; margin: 0 auto; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.setup-card .lead { margin: 16px 24px 8px; color: var(--muted); }
+.setup-step { display: flex; gap: 14px; padding: 16px 24px; border-top: 1px solid var(--border); }
+.setup-step .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--blue); color: var(--on-blue); }
+.setup-step.is-done .num { background: var(--orange); }
+.setup-step.is-off { opacity: .5; }
+.setup-step .body { flex: 1; min-width: 0; }
+.setup-step h2 { margin: 3px 0 6px; font-size: 15px; }
+.setup-step ol.hint { padding-left: 18px; margin: 6px 0 10px; }
+.setup-step .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.result { color: var(--muted); }
+.result.block { display: block; margin-top: 10px; overflow-wrap: anywhere; }
+.result.ok { color: var(--blue-text, var(--blue)); font-weight: 600; }
+.result.err { color: var(--err); }
+.setup-card .status { margin: 0 24px 16px; }
+.access-row { margin: 0 18px 10px; }
+.recent-item { padding: 5px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Log Saver setup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="setup">
+  <main class="setup-card">
+    <header class="head">
+      <img src="icons/icon32.png" alt="">
+      <h1>Set up Log Saver</h1>
+    </header>
+    <p class="lead">Log Saver files each download straight into a client folder: no
+      Downloads step, nothing to install. Three steps, once per browser.</p>
+
+    <section class="setup-step" id="step-folder">
+      <div class="num">1</div>
+      <div class="body">
+        <h2>Choose your project folder</h2>
+        <p class="hint">The folder that holds your client folders, e.g. <b>Projects\Client</b>.</p>
+        <div class="row">
+          <button class="btn primary" id="pick">Choose folder&hellip;</button>
+          <span class="result" id="folder-result"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="setup-step" id="step-access">
+      <div class="num">2</div>
+      <div class="body">
+        <h2>Allow Log Saver to edit files in it</h2>
+        <p class="hint">Needed to list your folders, unzip logs and change file types. If the
+          browser offers <b>Allow on every visit</b>, choose it; otherwise you may be asked
+          again after restarting the browser.</p>
+        <div class="row">
+          <button class="btn primary" id="allow">Allow access</button>
+          <span class="result" id="access-result"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="setup-step" id="step-location">
+      <div class="num">3</div>
+      <div class="body">
+        <h2>Save downloads to the same folder</h2>
+        <ol class="hint">
+          <li>Open <b id="settings-name">download settings</b>.</li>
+          <li>Next to <b>Location</b>, click <b>Change</b> and pick the folder from step 1
+            (<b id="folder-name">your project folder</b>).</li>
+          <li>Turn off <b>Ask me where to save each file before downloading</b>; Log Saver asks instead.</li>
+          <li>Come back here and click <b>Check</b>.</li>
+        </ol>
+        <div class="row">
+          <button class="btn" id="open-settings">Open download settings</button>
+          <button class="btn primary" id="check">Check</button>
+        </div>
+        <div class="result block" id="check-result"></div>
+      </div>
+    </section>
+
+    <div class="status" id="status" role="status"></div>
+  </main>
+  <script type="module" src="setup.js"></script>
+</body>
+</html>

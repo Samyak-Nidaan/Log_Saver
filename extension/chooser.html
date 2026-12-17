@@ -11,7 +11,7 @@
     <header class="head">
       <img src="icons/icon32.png" alt="">
       <h1>Save download</h1>
-      <button class="icon-btn" id="close" title="Close and keep in Downloads (Esc)" aria-label="Close">&times;</button>
+      <button class="icon-btn" id="close" title="Close and leave it unfiled (Esc)" aria-label="Close">&times;</button>
     </header>
 
     <!-- ===== choose ===== -->
@@ -53,7 +53,6 @@
         <h2 id="where-title">Where to?</h2>
         <div class="searchbar">
           <input type="search" class="input" id="search" placeholder="Search folders, e.g. acme results" aria-label="Search folders" autocomplete="off">
-          <button type="button" class="btn" id="browse" title="Pick any folder on this computer">Browse&hellip;</button>
         </div>
         <div class="recent-pills" id="recent" aria-label="Recent folders"></div>
         <div class="folders" id="folders" role="listbox" aria-label="Folders">
@@ -69,19 +68,21 @@
       <div class="where" id="done-where"></div>
       <ul id="done-files"></ul>
       <div class="row">
-        <button class="btn" id="done-open">Open folder</button>
+        <button class="btn" id="done-open">Show in folder</button>
         <button class="btn primary" id="done-close">Done</button>
       </div>
     </div>
 
     <div class="status" id="status" role="status"></div>
+    <div class="access-row" id="access-row" hidden>
+      <button class="btn primary" id="access">Open setup to allow access</button>
+    </div>
 
     <footer class="foot" id="foot">
       <div class="summary" id="summary">Choose a folder.</div>
       <div class="row">
-        <button class="btn ghost" id="skip" title="Close and leave the file in Downloads (Esc)">Keep in Downloads</button>
+        <button class="btn ghost" id="skip" title="Save it in the project folder's _Unfiled folder (Esc)">Leave unfiled</button>
         <span class="spacer"></span>
-        <button class="btn" id="open" title="Open the selected folder in Explorer">Open folder</button>
         <button class="btn primary" id="save" disabled>Save</button>
       </div>
       <div class="hints"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> pick folder &nbsp; <kbd>Enter</kbd> save &nbsp; <kbd>Esc</kbd> close</div>

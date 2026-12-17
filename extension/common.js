@@ -1,6 +1,5 @@
-// Shared helpers for the background worker, popup and chooser pages.
+// Shared helpers for the background worker, popup, setup and chooser pages.
 
-export const HOST = "com.nidaan.log_saver";
 export const TYPE_PRESETS = [".json", ".xml", ".txt", ".log", ".csv"];
 const MAX_RECENT = 8;
 
@@ -9,7 +8,6 @@ export const DEFAULTS = {
   v: VERSION,
   enabled: true, // show the chooser for downloads
   exts: "*", // "*" = every download, or a comma-separated list like ".zip,.dat"
-  skipChosen: true, // no chooser when the browser asked where to save, or the file is outside Downloads
   display: "sidebar", // "sidebar" (docked in the page) | "window" (small window)
   recent: [], // most recently used folders, newest first
   zipAction: "logs", // "logs" = extract as logs, "move" = keep the zip as-is
@@ -39,23 +37,12 @@ export async function addRecent(folder) {
   await setSettings({ recent: next.slice(0, MAX_RECENT) });
 }
 
-// Send one message to the native helper; resolves with its reply or rejects with a readable error.
-export function callHost(msg) {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendNativeMessage(HOST, msg, (reply) => {
-      const err = chrome.runtime.lastError;
-      if (err) {
-        const text = /not found|forbidden/i.test(err.message)
-          ? `${err.message} - run log_saver\\install.ps1, then restart the browser.`
-          : err.message;
-        reject(new Error(text));
-      } else if (!reply || !reply.ok) {
-        reject(new Error(reply?.error || "No reply from the native helper."));
-      } else {
-        resolve(reply);
-      }
-    });
-  });
+// Ask the background script; resolves with its reply or rejects with a readable error
+// (error.code is "not-set-up" or "need-access" when folder access is the problem).
+export async function send(type, data = {}) {
+  const res = await chrome.runtime.sendMessage({ type, ...data });
+  if (res?.error) throw Object.assign(new Error(res.error), { code: res.code });
+  return res || {};
 }
 
 export function normExt(e) {
