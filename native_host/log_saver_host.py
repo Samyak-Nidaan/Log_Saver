@@ -39,11 +39,13 @@ from pathlib import Path
 # ===== CONFIG =====
 # Folder whose subfolders are offered as destinations: the project folder (two levels up).
 ROOT = Path(__file__).resolve().parents[2]
+# This tool's own folder (log_saver, Log_Saver-main, ...): never offered as a destination.
+SELF_DIR = Path(__file__).resolve().parents[1]
 LIST_DEPTH = 4  # how deep under ROOT to list folders
 LOGS_NAME = "logs"  # folders with this name (case-insensitive) can take "logs" extraction
 LOGS_OUT = "Extracted"  # output subfolder inside a logs folder
 LOGS_MAP = {".dat": ".log"}  # type change applied when extracting logs
-SKIP_DIRS = {".venv", ".git", "node_modules", "__pycache__", "log_saver"}
+SKIP_DIRS = {".venv", ".git", "node_modules", "__pycache__"}
 # ==================
 
 SKIP_FILES = ("__MACOSX/", ".DS_Store", "Thumbs.db")
@@ -70,7 +72,10 @@ def list_folders() -> tuple[list[Path], list[Path]]:
     folders, logs = [], []
     base_depth = len(ROOT.parts)
     for dirpath, dirnames, _ in os.walk(ROOT):
-        dirnames[:] = [n for n in dirnames if not skip_dir(n)]
+        dirnames[:] = [
+            n for n in dirnames
+            if not skip_dir(n) and os.path.normcase(os.path.join(dirpath, n)) != os.path.normcase(str(SELF_DIR))
+        ]
         for n in dirnames:
             p = Path(dirpath) / n
             if len(p.parts) - base_depth <= LIST_DEPTH:

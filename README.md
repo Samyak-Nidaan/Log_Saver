@@ -35,7 +35,7 @@ will then never appear; turn the browser setting off to use Log Saver instead.
 
 - **File card**: name, size and the site it came from.
 - **What should happen?** (zips): **Extract as logs** or **Keep as a zip**; see
-  [Zip file downloads](#zip-file-downloads).
+  [Downloaded .zip files](#downloaded-zip-files-extract-as-logs).
 - **Save as type** (`.dat` files): Keep .dat, .json, .xml, .txt, .log, .csv, or type any
   other. The last choice is remembered (first time: `.json`). Other files have it behind
   **Change file type…**.
@@ -58,9 +58,11 @@ recent folders (click one to open it) and shows whether the helper is connected.
 
 The theme is blue and orange on white, or on black when Windows / the browser is in dark mode.
 
-## Zip file downloads
+## Downloaded .zip files (Extract as logs)
 
-When a `.zip` finishes downloading, the panel asks **What should happen?**
+This is about zips you download while Log Saver is running (not about installing
+Log Saver; for that see [Install](#install-per-user-per-machine)). When a `.zip`
+finishes downloading, the panel asks **What should happen?**
 
 | Choice | Where it can go | What you get |
 |---|---|---|
@@ -112,16 +114,48 @@ keep a zip in a `logs` folder, the watcher will extract it.)
 
 ## Install (per user, per machine)
 
-The helper offers the folders around it, so clone this repo **into the folder that
-holds your client folders**, and give that folder a Python venv (Python 3.10+, no
-packages needed):
+Log Saver offers the folders around it, so it must sit **directly inside the folder
+that holds your client folders** (the *project folder*), next to a Python venv
+(Python 3.10+, no packages needed):
 
 ```
 Projects\Client\            <- project folder: client folders live here
 ├── .venv\                  <- python -m venv .venv
 ├── Acme-Corp\logs\ ...
-└── log_saver\              <- this repo
+└── log_saver\              <- Log Saver (from the ZIP or git clone)
+    ├── extension\
+    ├── native_host\
+    └── install.ps1
 ```
+
+Get the files with **either** option A or option B, then
+[register and load it](#register-the-helper-and-load-the-extension).
+
+### Option A: Download ZIP (no git needed)
+
+1. On https://github.com/Samyak-Nidaan/Log_Saver click **Code → Download ZIP**.
+   You get `Log_Saver-main.zip` in Downloads. (If Log Saver is already installed and
+   its panel opens, click **Keep in Downloads**.)
+2. **Unblock the ZIP** so Windows doesn't flag the scripts as "from the internet":
+   right-click `Log_Saver-main.zip` → **Properties** → tick **Unblock** → **OK**. Or:
+   ```powershell
+   Unblock-File "$HOME\Downloads\Log_Saver-main.zip"
+   ```
+3. **Extract it into the project folder**: right-click the ZIP → **Extract All…** →
+   **Browse…** → pick the project folder (e.g. `Projects\Client`) → **Extract**.
+   Windows creates `Projects\Client\Log_Saver-main\`.
+4. **Check the depth.** Open `Log_Saver-main`: you must see `extension`, `native_host`
+   and `install.ps1` straight away. If you see another `Log_Saver-main` folder instead,
+   move that inner folder up into the project folder and delete the empty outer one.
+5. **Rename** `Log_Saver-main` to `log_saver` (recommended; the commands below use
+   that name). Any name works, as long as the folder sits directly in the project folder.
+6. Create the venv in the project folder, if it doesn't have one yet:
+   ```powershell
+   cd <project folder>
+   python -m venv .venv
+   ```
+
+### Option B: git clone
 
 ```powershell
 cd <project folder>
@@ -129,23 +163,44 @@ git clone https://github.com/Samyak-Nidaan/Log_Saver.git log_saver
 python -m venv .venv
 ```
 
-1. Register the helper with both browsers:
+### Register the helper and load the extension
+
+1. Register the helper with both browsers (run from the project folder):
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\log_saver\install.ps1
    ```
+   If it says *Python venv not found at …*, either the venv is missing (step A6) or
+   Log Saver is one folder too deep (step A4): the path it shows is where it expects
+   `.venv`.
 2. Load the extension:
    - Chrome: `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → pick `log_saver\extension`.
    - Edge: `edge://extensions` → turn on **Developer mode** → **Load unpacked** → pick `log_saver\extension`.
 3. Restart the browser.
 
-After changing files in `extension\`, click **Reload** on the extension card.
-Changes to the helper take effect on the next download.
+Check it: click the Log Saver icon in the toolbar. The bottom line should say
+**Helper connected** with the number of folders it found.
 
 The extension ID is fixed (`mdjndcpppiiakicppjfghededjedanch`) by the `key` in
 `manifest.json`, so the same helper registration works in both browsers and on
-every machine. If you move the project folder, run `install.ps1` again.
+every machine.
 
-Remove with `log_saver\uninstall.ps1` and by removing the extension in each browser.
+### Updating
+
+- **Installed from the ZIP:** download the ZIP again, unblock and extract it (steps
+  A1–A4), delete the old `log_saver` folder and rename the new one to `log_saver`.
+  Then **run `install.ps1` again**: deleting the old folder also deleted the helper's
+  registration file. Finally click **Reload** on the extension card.
+- **Installed with git:** `git pull` inside `log_saver`, then click **Reload** on
+  the extension card.
+
+Changes to the helper take effect on the next download; changes to `extension\`
+need **Reload**. If you move or rename the project folder or the Log Saver folder,
+run `install.ps1` again.
+
+### Uninstall
+
+Run `log_saver\uninstall.ps1`, remove the extension from `chrome://extensions` /
+`edge://extensions`, then delete the `log_saver` folder.
 
 ## Notes
 
