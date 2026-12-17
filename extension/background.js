@@ -53,9 +53,11 @@ async function showSetupBadge(elsewhere) {
   await chrome.action.setTitle({ title });
 }
 
+// Open the setup page on first install, and after an update or reload while setup
+// isn't finished (e.g. switching from the helper version).
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await showSetupBadge();
-  if (reason === "install") chrome.runtime.openOptionsPage();
+  if (reason === "install" || !(await downloadDir())) chrome.runtime.openOptionsPage();
 });
 chrome.runtime.onStartup.addListener(showSetupBadge);
 
