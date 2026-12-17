@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Save download - Log Saver</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="chooser">
+  <div class="card">
+    <header class="head">
+      <img src="icons/icon32.png" alt="">
+      <h1>Save download</h1>
+      <button class="icon-btn" id="close" title="Close and keep in Downloads (Esc)" aria-label="Close">&times;</button>
+    </header>
+
+    <!-- ===== choose ===== -->
+    <div class="body" id="main">
+      <div class="filecard">
+        <div class="ext-badge" id="badge"></div>
+        <div>
+          <div class="name" id="file"></div>
+          <div class="meta" id="meta">In Downloads</div>
+        </div>
+      </div>
+
+      <section class="step" id="zip-step" hidden>
+        <h2>What should happen?</h2>
+        <div class="choices">
+          <label class="choice">
+            <input type="radio" name="zip" value="logs">
+            <span class="ico" aria-hidden="true">&#128194;</span>
+            <span><div class="t">Extract as logs</div>
+              <div class="d">Unzip into a logs folder's Extracted folder as Client_date_time (.dat &rarr; .log)</div></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="zip" value="move">
+            <span class="ico" aria-hidden="true">&#128230;</span>
+            <span><div class="t">Keep as a zip</div>
+              <div class="d">Save the .zip file to any folder</div></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="step" id="type-step" hidden>
+        <h2>Save as type</h2>
+        <div class="chips" id="chips"></div>
+        <button type="button" class="linkish" id="type-toggle">Change file type&hellip;</button>
+      </section>
+
+      <section class="step grow">
+        <h2 id="where-title">Where to?</h2>
+        <div class="searchbar">
+          <input type="search" class="input" id="search" placeholder="Search folders, e.g. acme results" aria-label="Search folders" autocomplete="off">
+          <button type="button" class="btn" id="browse" title="Pick any folder on this computer">Browse&hellip;</button>
+        </div>
+        <div class="recent-pills" id="recent" aria-label="Recent folders"></div>
+        <div class="folders" id="folders" role="listbox" aria-label="Folders">
+          <div class="empty">Loading folders&hellip;</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== saved ===== -->
+    <div class="done" id="done" hidden>
+      <div class="check" aria-hidden="true">&#10003;</div>
+      <h2 id="done-title">Saved</h2>
+      <div class="where" id="done-where"></div>
+      <ul id="done-files"></ul>
+      <div class="row">
+        <button class="btn" id="done-open">Open folder</button>
+        <button class="btn primary" id="done-close">Done</button>
+      </div>
+    </div>
+
+    <div class="status" id="status" role="status"></div>
+
+    <footer class="foot" id="foot">
+      <div class="summary" id="summary">Choose a folder.</div>
+      <div class="row">
+        <button class="btn ghost" id="skip" title="Close and leave the file in Downloads (Esc)">Keep in Downloads</button>
+        <span class="spacer"></span>
+        <button class="btn" id="open" title="Open the selected folder in Explorer">Open folder</button>
+        <button class="btn primary" id="save" disabled>Save</button>
+      </div>
+      <div class="hints"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> pick folder &nbsp; <kbd>Enter</kbd> save &nbsp; <kbd>Esc</kbd> close</div>
+    </footer>
+  </div>
+
+  <script type="module" src="chooser.js"></script>
+</body>
+</html>

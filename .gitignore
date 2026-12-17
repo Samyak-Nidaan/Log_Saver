@@ -1,0 +1,7 @@
+# Written by install.ps1 with this machine's absolute path
+native_host/com.nidaan.log_saver.json
+
+__pycache__/
+*.pyc
+*.log
+.venv/
