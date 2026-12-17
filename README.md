@@ -8,8 +8,24 @@ native helper (`native_host/log_saver_host.py`) to do the work.
 
 ## The "Save download" panel
 
-Opens when a download finishes (every download by default; limit it in the popup,
-for example `.zip, .dat`). Choose how it appears in the popup under **Show as**:
+Opens **as soon as a download starts** (every download by default; limit it in the
+popup, for example `.zip, .dat`), so you pick the folder while the file is still
+downloading:
+
+1. Click the site's download button: the panel opens with a progress bar.
+2. Pick the folder (and type) and click **Save** / **Extract**. If the download is
+   still running, the button says *Waiting for download…*.
+3. The moment the download finishes, the file is moved (or extracted) into that folder.
+   You can close the panel before then; it is still filed. **Don't file it** cancels.
+
+Chrome and Edge only let extensions write to the Downloads folder, so the file is
+always written there first and moved out the instant it is complete; it never has to
+be filed by hand. If the download is cancelled or fails, nothing is moved and the
+panel says so. If the browser's safety scan or an antivirus is still holding the file,
+Log Saver waits up to 10 seconds for it; if it is still locked after that, the file is
+saved and the panel notes that a copy stayed in Downloads.
+
+Choose how the panel appears in the popup under **Show as**:
 
 - **Sidebar** (default): docked to the right edge of the page you are on. The page
   stays visible and usable; nothing is dimmed or blocked.
@@ -18,7 +34,7 @@ for example `.zip, .dat`). Choose how it appears in the popup under **Show as**:
 Pages that can't host the sidebar (`chrome://` / `edge://` pages, the web store, the
 PDF viewer, pages that block frames) get the small window. Several downloads at once
 are shown one after another. (The browser's built-in side panel can't be used: browsers
-only let an extension open it from a click, not when a download finishes.)
+only let an extension open it from a click, not when a download starts.)
 
 **The panel stays away when the browser already handles the location:**
 
@@ -62,7 +78,7 @@ The theme is blue and orange on white, or on black when Windows / the browser is
 
 This is about zips you download while Log Saver is running (not about installing
 Log Saver; for that see [Install](#install-per-user-per-machine)). When a `.zip`
-finishes downloading, the panel asks **What should happen?**
+starts downloading, the panel asks **What should happen?**
 
 | Choice | Where it can go | What you get |
 |---|---|---|

@@ -32,6 +32,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -113,13 +114,44 @@ def free_name(folder: Path, stem: str, ext: str, taken=()) -> Path:
     return t
 
 
+# Right after a download finishes, the browser's safety scan or an antivirus may hold
+# the file for a moment (WinError 32). Wait for it instead of failing.
+IN_USE = {5, 32, 33}  # access denied, sharing violation, lock violation
+
+
+def when_free(fn, *args, wait=10.0):
+    deadline = time.monotonic() + wait
+    pause = 0.2
+    while True:
+        try:
+            return fn(*args)
+        except PermissionError as e:
+            if getattr(e, "winerror", None) not in IN_USE or time.monotonic() > deadline:
+                raise
+            time.sleep(pause)
+            pause = min(pause * 2, 1.0)
+
+
+def remove_source(src: Path) -> bool:
+    """Delete the file from Downloads. False if it stayed locked (the save still counts)."""
+    try:
+        when_free(src.unlink)
+        return True
+    except PermissionError as e:
+        log.warning("could not remove %s from Downloads: %s", src, e)
+        return False
+
+
 def move(src: Path, folder: Path, ext: str) -> Path:
-    """Copy under a temp name, rename into place, delete the source."""
+    """Copy under a temp name, rename into place. The caller removes the source."""
     dest = free_name(folder, BROWSER_DUP.sub("", src.stem), ext or src.suffix)
     tmp = dest.with_name(dest.name + ".part")
-    shutil.copy2(src, tmp)
+    try:
+        when_free(shutil.copy2, src, tmp)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     os.replace(tmp, dest)
-    src.unlink()
     return dest
 
 
@@ -130,12 +162,12 @@ def extract_logs(src: Path, folder: Path) -> tuple[Path, list[Path]]:
     with tempfile.TemporaryDirectory(dir=out, prefix="_tmp_") as tmp:
         if src.suffix.lower() == ".zip":
             try:
-                with zipfile.ZipFile(src) as zf:
+                with when_free(zipfile.ZipFile, src) as zf:
                     zf.extractall(tmp)
             except zipfile.BadZipFile:
                 raise ValueError(f"Not a valid zip, left in Downloads: {src.name}") from None
         else:
-            shutil.copy2(src, Path(tmp) / src.name)
+            when_free(shutil.copy2, src, Path(tmp) / src.name)
 
         files = sorted(
             p for p in Path(tmp).rglob("*")
@@ -162,7 +194,6 @@ def extract_logs(src: Path, folder: Path) -> tuple[Path, list[Path]]:
             shutil.move(str(f), dest)
             written.append(dest)
 
-    src.unlink()
     return out, written
 
 
@@ -290,8 +321,12 @@ def handle(msg: dict) -> dict:
             files = [move(src, out, norm_ext(msg.get("ext")))]
         else:
             raise ValueError(f"Unknown action: {action!r}")
+        removed = remove_source(src)
         log.info("%s -> %s (%s): %s", src.name, out, action, ", ".join(f.name for f in files))
-        return {"ok": True, "out": str(out), "files": [f.name for f in files]}
+        reply = {"ok": True, "out": str(out), "files": [f.name for f in files]}
+        if not removed:
+            reply["note"] = f"Saved, but {src.name} is still open in another program, so a copy stayed in Downloads."
+        return reply
 
     if cmd == "open":
         folder = existing_dir(msg.get("path", ""))

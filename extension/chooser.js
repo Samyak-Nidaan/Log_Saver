@@ -1,6 +1,6 @@
 import {
-  TYPE_PRESETS, addRecent, baseName, callHost, extOf, flashBadge, getSettings, guessFolder,
-  normExt, setSettings, shortPath, stemOf,
+  TYPE_PRESETS, baseName, callHost, extOf, getSettings, guessFolder,
+  normExt, shortPath, stemOf,
 } from "./common.js";
 
 // ---------- context ----------
@@ -32,6 +32,8 @@ let selected = "";
 let suggested = "";
 let visible = []; // folder rows in display order, for arrow keys
 let busy = false;
+let waiting = false; // folder chosen, download still running
+let state = "complete"; // the download's state: in_progress | complete | interrupted
 
 document.body.classList.add(mode);
 if (mode === "sidebar") parent.postMessage({ logSaver: "ready" }, "*");
@@ -66,17 +68,46 @@ function renderFile() {
   const badge = $("badge");
   badge.textContent = (fileExt.slice(1) || "file").slice(0, 4);
   badge.classList.add(fileExt.slice(1));
-  chrome.downloads?.search({ id: downloadId }).then(([item]) => {
-    if (!item) return;
-    const bits = [];
-    if (item.fileSize > 0) bits.push(formatBytes(item.fileSize));
-    try {
-      const from = new URL(item.referrer || item.finalUrl || item.url).hostname;
-      if (from) bits.push(`from ${from}`);
-    } catch { /* data: / blob: urls */ }
-    bits.push("in Downloads");
-    $("meta").textContent = bits.join(" · ");
-  }).catch(() => {});
+  watchDownload();
+}
+
+// Size, source and progress. The chooser opens while the file is still downloading.
+async function watchDownload() {
+  let item;
+  try {
+    [item] = (await chrome.downloads?.search({ id: downloadId })) || [];
+  } catch { /* no downloads API (tests) */ }
+  if (!item) return;
+  state = item.state;
+  const bits = [];
+  if (state === "in_progress") {
+    const total = item.totalBytes > 0 ? item.totalBytes : 0;
+    bits.push(total
+      ? `Downloading… ${Math.floor((100 * item.bytesReceived) / total)}% of ${formatBytes(total)}`
+      : `Downloading… ${formatBytes(item.bytesReceived || 0)}`);
+  } else if (state === "interrupted") {
+    bits.push("Download cancelled or failed");
+  } else if (item.fileSize > 0) {
+    bits.push(formatBytes(item.fileSize));
+  }
+  try {
+    const from = new URL(item.referrer || item.finalUrl || item.url).hostname;
+    if (from) bits.push(`from ${from}`);
+  } catch { /* data: / blob: urls */ }
+  if (state === "complete") bits.push(waiting || $("main").hidden ? "" : "in Downloads");
+  $("meta").textContent = bits.filter(Boolean).join(" · ");
+  $("progress").hidden = state !== "in_progress";
+  if (state === "in_progress" && item.totalBytes > 0) {
+    $("progress").value = item.bytesReceived / item.totalBytes;
+  } else {
+    $("progress").removeAttribute("value"); // indeterminate
+  }
+  if (state === "interrupted" && !$("main").hidden) {
+    waiting = false;
+    showStatus("The download was cancelled or failed, so there is nothing to save.", "err");
+    renderSummary();
+  }
+  if (state === "in_progress") setTimeout(watchDownload, 500);
 }
 
 function formatBytes(n) {
@@ -229,7 +260,7 @@ function renderFolders() {
 
 function renderSummary() {
   const s = $("summary");
-  $("save").disabled = busy || !selected;
+  $("save").disabled = busy || waiting || !selected || state === "interrupted";
   $("open").disabled = !selected;
   if (!selected) {
     s.replaceChildren("Choose a folder.");
@@ -247,6 +278,7 @@ function renderSummary() {
     s.replaceChildren("Save ", name, " to ", where);
     $("save").textContent = "Save";
   }
+  if (waiting) $("save").textContent = "Waiting for download…";
 }
 
 async function browseFolder() {
@@ -270,20 +302,24 @@ async function browseFolder() {
 
 // ---------- save ----------
 
+// The background script does the save: right away if the download has finished,
+// otherwise the moment it does (even if this panel is closed by then).
 async function save() {
-  if (!selected || busy) return;
+  if (!selected || busy || waiting || state === "interrupted") return;
   busy = true;
   renderSummary();
-  showStatus(action === "logs" ? "Extracting…" : "Saving…");
-  const msg = { cmd: "save", src, dest: selected, action };
-  if (action === "move" && !isZip && newType) msg.ext = newType;
+  const request = { cmd: "save", src, dest: selected, action };
+  if (action === "move" && !isZip && newType) request.ext = newType;
+  showStatus(state === "in_progress" ? "" : action === "logs" ? "Extracting…" : "Saving…");
   try {
-    const { out, files } = await callHost(msg);
-    await addRecent(selected);
-    if (isZip) await setSettings({ zipAction: action });
-    if (isDat) await setSettings({ datType: newType });
-    await flashBadge("✓", "#1565c0");
-    showDone(out, files);
+    const res = await chrome.runtime.sendMessage({ type: "log-saver-save", id: downloadId, request });
+    if (res?.error) throw new Error(res.error);
+    if (res?.queued) {
+      waiting = true;
+      showWaiting();
+    } else {
+      showDone(res.done);
+    }
   } catch (e) {
     showStatus(e.message, "err");
   } finally {
@@ -292,8 +328,39 @@ async function save() {
   }
 }
 
-function showDone(out, files) {
-  showStatus("");
+function showWaiting() {
+  const where = pieces(selected).join(" › ");
+  showStatus(
+    `${action === "logs" ? "Will extract into" : "Will save to"} ${where} as soon as the download ` +
+    "finishes. You can close this panel; it will still be filed.",
+    "info",
+  );
+  $("skip").textContent = "Don't file it";
+  $("skip").title = "Cancel: leave the file in Downloads when it finishes";
+  $("close").title = "Close (the file will still be filed)";
+}
+
+// "Don't file it" while waiting: drop the job, the file stays in Downloads.
+async function skip() {
+  if (waiting) {
+    await chrome.runtime.sendMessage({ type: "log-saver-cancel", id: downloadId }).catch(() => {});
+  }
+  closeChooser();
+}
+
+chrome.runtime.onMessage?.addListener((msg) => {
+  if (msg?.type !== "log-saver-result" || msg.id !== downloadId) return;
+  waiting = false;
+  if (msg.error) {
+    showStatus(msg.error, "err");
+    renderSummary();
+  } else {
+    showDone(msg.done);
+  }
+});
+
+function showDone({ out, files, note }) {
+  showStatus(note || "", note ? "warn" : "info");
   $("main").hidden = true;
   $("foot").hidden = true;
   $("done").hidden = false;
@@ -342,7 +409,7 @@ document.addEventListener("keydown", (e) => {
 });
 $("browse").addEventListener("click", browseFolder);
 $("save").addEventListener("click", save);
-$("skip").addEventListener("click", closeChooser);
+$("skip").addEventListener("click", skip);
 $("close").addEventListener("click", closeChooser);
 $("done-close").addEventListener("click", closeChooser);
 $("open").addEventListener("click", () => {
