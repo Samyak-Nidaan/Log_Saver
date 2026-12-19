@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Formatter - Log Saver</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="formatter">
+  <header class="head">
+    <img src="icons/icon32.png" alt="">
+    <h1>Formatter</h1>
+    <span class="spacer"></span>
+    <span class="hints"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> format &nbsp; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copy</span>
+  </header>
+
+  <div class="fmt-bar">
+    <div class="segmented" role="radiogroup" aria-label="Format as">
+      <label><input type="radio" name="kind" value="auto"> Auto</label>
+      <label><input type="radio" name="kind" value="json"> JSON</label>
+      <label><input type="radio" name="kind" value="sql"> SQL</label>
+      <label><input type="radio" name="kind" value="xml"> XML</label>
+    </div>
+    <label class="field">Indent
+      <select id="indent" class="input">
+        <option value="2">2 spaces</option>
+        <option value="4">4 spaces</option>
+        <option value="tab">Tab</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="minify"> Minify</label>
+    <label class="check" id="upper-wrap"><input type="checkbox" id="upper"> UPPERCASE keywords</label>
+  </div>
+
+  <main class="fmt-panes">
+    <section class="pane">
+      <div class="pane-head">
+        <h2>Input</h2>
+        <span class="spacer"></span>
+        <button class="linkish" id="clear">Clear</button>
+      </div>
+      <textarea id="input" class="code" spellcheck="false" wrap="off" autofocus
+        placeholder="Paste JSON, SQL or XML here, or drop a file.&#10;&#10;It's formatted as you type."></textarea>
+    </section>
+    <section class="pane">
+      <div class="pane-head">
+        <h2>Output</h2>
+        <span class="tag" id="kind-tag" hidden></span>
+        <span class="spacer"></span>
+        <button class="btn" id="use">&larr; Use as input</button>
+        <button class="btn" id="copy">Copy</button>
+        <button class="btn primary" id="save" title="Download it; Log Saver then asks which folder it goes to">Save as file&hellip;</button>
+      </div>
+      <textarea id="output" class="code" spellcheck="false" wrap="off" readonly
+        placeholder="The formatted text appears here."></textarea>
+    </section>
+  </main>
+
+  <footer class="fmt-status" id="status" role="status">
+    <span id="status-text">Paste something to format it.</span>
+    <button class="linkish" id="goto" hidden>Show in input</button>
+  </footer>
+
+  <script type="module" src="formatter.js"></script>
+</body>
+</html>

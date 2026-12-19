@@ -72,6 +72,11 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   return true; // answer later
 });
 
+// Alt+Shift+F (changeable at chrome://extensions/shortcuts) opens the formatter.
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "open-formatter") chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+});
+
 async function decide(item, suggest) {
   const settings = await getSettings();
   const dir = await downloadDir();

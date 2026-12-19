@@ -76,7 +76,7 @@ When it's done the panel lists the files written. **Show in folder** opens Explo
 at the file (for extracted logs: **Open project folder**). Existing files are never
 overwritten: the browser adds ` (1)` to a repeated name, extracted logs get a `-2` tag.
 
-The toolbar popup turns the panel on/off, picks Sidebar or Small window, sets which
+The toolbar popup opens the [formatter](#formatter-json-sql-xml), turns the panel on/off, picks Sidebar or Small window, sets which
 file types it asks about, lists recent folders and shows whether setup is complete.
 
 The theme is blue and orange on white, or on black in dark mode.
@@ -123,6 +123,29 @@ Acme-Corp\logs\Extracted\
 - **Same client, same second**: nothing is overwritten; the second batch gets a `-2` tag.
 - **Bad, empty, encrypted or ZIP64 zip** (over 4 GB): nothing is extracted, the zip
   is moved to `_Unfiled`, and the panel shows the error.
+
+## Formatter (JSON, SQL, XML)
+
+Click the Log Saver icon → **Open formatter**, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>
+(change the shortcut at `chrome://extensions/shortcuts` / `edge://extensions/shortcuts`).
+Paste text, or drop a file on the page, and it is formatted as you type. Everything
+runs inside the extension; nothing is sent anywhere.
+
+- **Auto** detects JSON, SQL or XML; or pick one. Indent with 2 spaces, 4 spaces or a
+  tab, or **Minify** to one line. SQL keywords are UPPERCASED (switch off to keep case).
+- **JSON** keeps values exactly as written (long IDs keep every digit, `1.50` stays
+  `1.50`). Logs with one JSON object per line are formatted object by object, and a
+  JSON string that contains JSON (`"{\"a\":1}"`) is unescaped first.
+- **XML** keeps the declaration, comments, CDATA and entities as typed. Elements with
+  only text stay on one line.
+- **SQL** puts each clause on its own line with its contents indented, one column per
+  line, `AND` / `OR` and joins on their own lines, subqueries and `CASE` indented.
+  Strings, quoted names (`"…"`, `[…]`, `` `…` ``) and comments are left untouched.
+- **Errors** name the line and column (e.g. *missing "," at the end of line 4*);
+  **Show in input** jumps there. The last good result stays visible, greyed out.
+- **Copy** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>), **Use as input**, and **Save as file…**,
+  which downloads it as `formatted_<date>_<time>.json/.sql/.xml` so the Log Saver panel
+  can file it into a client folder.
 
 ## Compared with the `main` branch (Python helper)
 
