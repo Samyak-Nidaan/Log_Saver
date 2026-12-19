@@ -69,7 +69,7 @@ from Downloads. Existing files are never overwritten: saved files get ` (2)`,
 extracted logs a `-2` tag. The ` (1)` the browser adds to a name already in Downloads
 is dropped. Each save is recorded in `log_saver.log` in the project folder.
 
-The toolbar popup turns the panel on/off, picks Sidebar or Small window, sets which file types it asks about, lists
+The toolbar popup opens the [formatter](#formatter-json-sql-xml), turns the panel on/off, picks Sidebar or Small window, sets which file types it asks about, lists
 recent folders (click one to open it) and shows whether the helper is connected.
 
 The theme is blue and orange on white, or on black when Windows / the browser is in dark mode.
@@ -127,6 +127,29 @@ The `.zip` is moved, unchanged, into the folder you pick and removed from Downlo
 If a zip with that name is already there, the new one is saved as `Acme-Corp (2).zip`.
 File types can't be changed for zips. (If `zip_watcher.py` is still running and you
 keep a zip in a `logs` folder, the watcher will extract it.)
+
+## Formatter (JSON, SQL, XML)
+
+Click the Log Saver icon → **Open formatter**, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>
+(change the shortcut at `chrome://extensions/shortcuts` / `edge://extensions/shortcuts`).
+Paste text, or drop a file on the page, and it is formatted as you type. Everything
+runs inside the extension; nothing is sent anywhere.
+
+- **Auto** detects JSON, SQL or XML; or pick one. Indent with 2 spaces, 4 spaces or a
+  tab, or **Minify** to one line. SQL keywords are UPPERCASED (switch off to keep case).
+- **JSON** keeps values exactly as written (long IDs keep every digit, `1.50` stays
+  `1.50`). Logs with one JSON object per line are formatted object by object, and a
+  JSON string that contains JSON (`"{\"a\":1}"`) is unescaped first.
+- **XML** keeps the declaration, comments, CDATA and entities as typed. Elements with
+  only text stay on one line.
+- **SQL** puts each clause on its own line with its contents indented, one column per
+  line, `AND` / `OR` and joins on their own lines, subqueries and `CASE` indented.
+  Strings, quoted names (`"…"`, `[…]`, `` `…` ``) and comments are left untouched.
+- **Errors** name the line and column (e.g. *missing "," at the end of line 4*);
+  **Show in input** jumps there. The last good result stays visible, greyed out.
+- **Copy** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>), **Use as input**, and **Save as file…**,
+  which downloads it as `formatted_<date>_<time>.json/.sql/.xml` so the Log Saver panel
+  can file it into a client folder.
 
 ## Install (per user, per machine)
 

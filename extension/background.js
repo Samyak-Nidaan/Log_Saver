@@ -33,6 +33,11 @@ chrome.downloads.onCreated.addListener((item) => {
   if (item.filename && item.state === "in_progress") consider(item.id);
 });
 
+// Alt+Shift+F (changeable at chrome://extensions/shortcuts) opens the formatter.
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "open-formatter") chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+});
+
 chrome.downloads.onChanged.addListener(async (delta) => {
   if (delta.filename?.current) await consider(delta.id);
   if (delta.state?.current === "complete") {

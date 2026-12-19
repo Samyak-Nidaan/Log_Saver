@@ -26,6 +26,10 @@ function renderRecent(recent) {
 }
 
 async function init() {
+  $("formatter").addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+    window.close();
+  });
   const settings = await getSettings();
   $("enabled").checked = settings.enabled;
   $("exts").value = settings.exts;

@@ -14,7 +14,7 @@
     <label class="switch">
       <span>
         <div class="label" style="margin:0">Ask where to save downloads</div>
-        <div class="hint">Shows the Save panel when a download finishes.</div>
+        <div class="hint">Shows the Save panel when a download starts.</div>
       </span>
       <input type="checkbox" id="enabled" role="switch">
     </label>
@@ -26,6 +26,11 @@
       <input type="checkbox" id="skip-chosen" role="switch">
     </label>
     <div class="hint" id="browser-asks" hidden style="margin-top:8px"></div>
+  </div>
+
+  <div class="section">
+    <button class="btn primary wide" id="formatter">Open formatter</button>
+    <div class="hint">Paste JSON, SQL or XML and format it. Shortcut: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></div>
   </div>
 
   <div class="section">
