@@ -23,7 +23,8 @@ async function refresh() {
   const { downloadDir } = await chrome.storage.local.get("downloadDir");
 
   $("settings-name").textContent = SETTINGS_URL;
-  $("folder-name").textContent = root?.name || "your project folder";
+  $("browser-name").textContent = isEdge ? "Edge" : "Chrome";
+  for (const el of document.querySelectorAll(".folder-name")) el.textContent = root?.name || "your project folder";
   $("pick").textContent = root ? "Choose a different folder…" : "Choose folder…";
   $("pick").classList.toggle("primary", !root);
   $("step-folder").classList.toggle("is-done", !!root);
@@ -76,11 +77,24 @@ $("allow").addEventListener("click", async () => {
   refresh();
 });
 
-$("open-settings").addEventListener("click", () => chrome.tabs.create({ url: SETTINGS_URL }));
+// After opening the browser's settings, check again by itself when this tab is back in front.
+let checkOnReturn = false;
+$("open-settings").addEventListener("click", () => {
+  checkOnReturn = true;
+  chrome.tabs.create({ url: SETTINGS_URL });
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !checkOnReturn || $("check").disabled) return;
+  checkOnReturn = false;
+  check();
+});
+
+$("check").addEventListener("click", () => check());
 
 // Download a small file and see whether it lands in the project folder.
-$("check").addEventListener("click", async () => {
+async function check() {
   const root = await loadRoot();
+  if (!root) return;
   $("check").disabled = true;
   result("check-result", "Checking…");
   const nonce = crypto.randomUUID();
@@ -105,9 +119,11 @@ $("check").addEventListener("click", async () => {
     } else {
       await chrome.storage.local.remove("downloadDir");
       await send("log-saver-configured", { dir: "" });
+      const browser = isEdge ? "Edge" : "Chrome";
       result("check-result",
-        `✗ Downloads still go to ${dir}, not to ${root.name}. Change Location in ${SETTINGS_URL} ` +
-        `to the ${root.name} folder, then click Check again.`, false);
+        `✗ Step 1 is fine, but ${browser} still saves downloads to ${dir}. ` +
+        `Click Open download settings, then next to Location click Change and pick ${root.name} ` +
+        `(the same folder as in step 1). Come back here and it checks again.`, false);
     }
   } catch (e) {
     result("check-result", `✗ ${e.message}`, false);
@@ -118,7 +134,7 @@ $("check").addEventListener("click", async () => {
     }
     refresh();
   }
-});
+}
 
 async function finished(id) {
   for (let t = 0; t < 100; t++) {

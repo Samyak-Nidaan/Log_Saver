@@ -24,10 +24,12 @@ with access to the project folder that you grant once.
    1. **Choose your project folder**, e.g. `Projects\Client`.
    2. **Allow access** so Log Saver can list folders, unzip logs and change types.
       If the browser offers **Allow on every visit**, choose it.
-   3. **Save downloads to the same folder**: click **Open download settings**, set
-      **Location** to the project folder, turn off **Ask me where to save each file
-      before downloading**, then click **Check**. Log Saver downloads a tiny test file
-      to confirm, and deletes it.
+   3. **Make the browser save downloads there too.** This is the browser's own setting,
+      separate from step 1: click **Open download settings**, next to **Location** click
+      **Change** and pick the same project folder, and turn off **Ask me where to save
+      each file before downloading**. Come back to the setup tab and it checks by itself
+      (or click **Check**): Log Saver downloads a tiny test file to confirm, and deletes it.
+      Until this step passes, downloads keep going to Downloads.
 
 The toolbar icon shows an orange **!** until setup is complete, or if the browser's
 download location is changed away from the project folder later (Log Saver then stays

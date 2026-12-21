@@ -43,13 +43,15 @@
     <section class="setup-step" id="step-location">
       <div class="num">3</div>
       <div class="body">
-        <h2>Save downloads to the same folder</h2>
+        <h2>Make the browser save downloads there too</h2>
+        <p class="hint">This is <b id="browser-name">the browser</b>'s own download setting, separate from step 1.
+          Until it points at <b class="folder-name">your project folder</b>, downloads keep going to Downloads.</p>
         <ol class="hint">
-          <li>Open <b id="settings-name">download settings</b>.</li>
-          <li>Next to <b>Location</b>, click <b>Change</b> and pick the folder from step 1
-            (<b id="folder-name">your project folder</b>).</li>
+          <li>Click <b>Open download settings</b> (<span id="settings-name">download settings</span>).</li>
+          <li>Next to <b>Location</b>, click <b>Change</b> and pick the same folder as in step 1:
+            <b class="folder-name">your project folder</b>.</li>
           <li>Turn off <b>Ask me where to save each file before downloading</b>; Log Saver asks instead.</li>
-          <li>Come back here and click <b>Check</b>.</li>
+          <li>Come back to this tab. It checks by itself (or click <b>Check</b>).</li>
         </ol>
         <div class="row">
           <button class="btn" id="open-settings">Open download settings</button>

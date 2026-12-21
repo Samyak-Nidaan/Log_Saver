@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Log Saver",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Files each download straight into the client folder you pick: zips extracted as logs, file types changed (e.g. .dat to .json). No helper program needed. Also formats JSON, SQL and XML.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlog5GbiptSdKAdrgDrZGIH7YkMswZJsQd1VIsePECniEuUiA1q5C0dmx0q46lutOO7+pQfF9Eskll4a9OUGmGaDGnatYO1Ql4UzZWjGVk2QN6La6V/Yz8W2lITOlJ0HF5ovEWfKQhiV05tVscGYxuewZi/zFlrYQLR+fvMlcW3rncQN6EG+8XwC00Scp6DZaKh5R7j5yyR8e4OWImTIVCimwBKz2m9cwsz27Gq8nOqHZaZc97+DfDuGZYd8608G/Dn9NYlRBp8MDXdK3y5/eZilatMhgPgW3xP04WpnqWQUqLyx371dgxA80/5sr9QacTZooCea35I1ZNJEniYeK8wIDAQAB",
   "minimum_chrome_version": "116",
