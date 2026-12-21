@@ -128,8 +128,11 @@ Acme-Corp\logs\Extracted\
 
 Click the Log Saver icon → **Open formatter**, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>
 (change the shortcut at `chrome://extensions/shortcuts` / `edge://extensions/shortcuts`).
-Paste text, or drop a file on the page, and it is formatted as you type. Everything
-runs inside the extension; nothing is sent anywhere.
+It opens in the browser's **side panel**, next to the page you're on, and stays open as you
+switch tabs. Paste text, or drop a file on it, and it is formatted as you type; input sits
+above output. The text is kept if you close the panel (until the browser closes). For long
+text, the ↗ button opens the same formatter in a full tab, side by side, with your text.
+Everything runs inside the extension; nothing is sent anywhere.
 
 - **Auto** detects JSON, SQL or XML; or pick one. Indent with 2 spaces, 4 spaces or a
   tab, or **Minify** to one line. SQL keywords are UPPERCASED (switch off to keep case).
