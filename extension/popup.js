@@ -26,9 +26,13 @@ function renderRecent(recent) {
 }
 
 async function init() {
+  // Side panel: open() must run straight from the click, so the window id is looked up first.
+  let windowId;
+  chrome.windows.getCurrent().then((w) => (windowId = w.id));
   $("formatter").addEventListener("click", () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
-    window.close();
+    const inTab = () => chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+    const opened = chrome.sidePanel?.open && windowId ? chrome.sidePanel.open({ windowId }).catch(inTab) : inTab();
+    Promise.resolve(opened).finally(() => window.close());
   });
   const settings = await getSettings();
   $("enabled").checked = settings.enabled;

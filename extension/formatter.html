@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Formatter - Log Saver</title>
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="style.css">
@@ -12,6 +13,9 @@
     <h1>Formatter</h1>
     <span class="spacer"></span>
     <span class="hints"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> format &nbsp; <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copy</span>
+    <button class="icon-btn" id="open-tab" title="Open in a tab (more room)" aria-label="Open in a tab" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/></svg>
+    </button>
   </header>
 
   <div class="fmt-bar">
@@ -47,7 +51,7 @@
         <h2>Output</h2>
         <span class="tag" id="kind-tag" hidden></span>
         <span class="spacer"></span>
-        <button class="btn" id="use">&larr; Use as input</button>
+        <button class="btn" id="use" title="Replace the input with this result">&larr; Use<span class="long"> as input</span></button>
         <button class="btn" id="copy">Copy</button>
         <button class="btn primary" id="save" title="Download it; Log Saver then asks which folder it goes to">Save as file&hellip;</button>
       </div>

@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const DEFAULTS = { kind: "auto", indent: "2", minify: false, upper: true };
 const EXT = { json: ".json", sql: ".sql", xml: ".xml" };
 const MIME = { json: "application/json", sql: "application/sql", xml: "application/xml" };
+const DRAFT_MAX = 2_000_000; // characters kept between openings of the panel
 let prefs = { ...DEFAULTS };
 let lastKind = "";
 let errorPos = -1;
@@ -81,6 +82,36 @@ function setButtons() {
 function later() {
   clearTimeout(timer);
   timer = setTimeout(run, $("input").value.length > 500_000 ? 600 : 150);
+  keepDraft();
+}
+
+// The text survives closing the side panel (until the browser closes).
+let draftTimer;
+function keepDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    const text = $("input").value;
+    chrome.storage?.session?.set({ formatterDraft: text.length <= DRAFT_MAX ? text : "" });
+  }, 400);
+}
+
+async function loadDraft() {
+  if ($("input").value) return;
+  const { formatterDraft } = (await chrome.storage?.session?.get("formatterDraft")) || {};
+  if (formatterDraft) $("input").value = formatterDraft;
+}
+
+// In the side panel, offer a full tab for big text (the draft carries over).
+async function setupOpenTab() {
+  const tab = await chrome.tabs?.getCurrent?.();
+  if (tab || !chrome.tabs) return; // already in a tab
+  $("open-tab").hidden = false;
+  $("open-tab").addEventListener("click", async () => {
+    clearTimeout(draftTimer);
+    const text = $("input").value;
+    await chrome.storage.session.set({ formatterDraft: text.length <= DRAFT_MAX ? text : "" });
+    chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+  });
 }
 
 // Select the character the error points at, and scroll to it.
@@ -139,8 +170,8 @@ for (const r of document.querySelectorAll('input[name="kind"]')) {
 $("indent").addEventListener("change", (e) => savePrefs({ indent: e.target.value }));
 $("minify").addEventListener("change", (e) => savePrefs({ minify: e.target.checked }));
 $("upper").addEventListener("change", (e) => savePrefs({ upper: e.target.checked }));
-$("clear").addEventListener("click", () => { $("input").value = ""; run(); $("input").focus(); });
-$("use").addEventListener("click", () => { $("input").value = $("output").value; run(); });
+$("clear").addEventListener("click", () => { $("input").value = ""; run(); keepDraft(); $("input").focus(); });
+$("use").addEventListener("click", () => { $("input").value = $("output").value; run(); keepDraft(); });
 $("copy").addEventListener("click", copy);
 $("save").addEventListener("click", save);
 $("goto").addEventListener("click", gotoError);
@@ -156,7 +187,10 @@ document.addEventListener("drop", async (e) => {
   if (file.size > 20 * 1024 * 1024) { status(`${file.name} is over 20 MB, too big to format here.`, "err"); return; }
   $("input").value = await file.text();
   run();
+  keepDraft();
 });
 
 await loadPrefs();
+await loadDraft();
 run();
+setupOpenTab();

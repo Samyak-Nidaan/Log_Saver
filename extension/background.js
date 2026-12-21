@@ -33,9 +33,13 @@ chrome.downloads.onCreated.addListener((item) => {
   if (item.filename && item.state === "in_progress") consider(item.id);
 });
 
-// Alt+Shift+F (changeable at chrome://extensions/shortcuts) opens the formatter.
-chrome.commands.onCommand.addListener((command) => {
-  if (command === "open-formatter") chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+// Alt+Shift+F (changeable at chrome://extensions/shortcuts) opens the formatter in the
+// browser's side panel. open() must run straight from the key press, so nothing is awaited first.
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== "open-formatter") return;
+  const inTab = () => chrome.tabs.create({ url: chrome.runtime.getURL("formatter.html") });
+  if (!chrome.sidePanel?.open || !tab?.windowId) return inTab();
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(inTab);
 });
 
 chrome.downloads.onChanged.addListener(async (delta) => {
