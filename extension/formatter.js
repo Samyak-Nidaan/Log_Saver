@@ -1,15 +1,20 @@
-// Formatter page: paste JSON, SQL or XML and get it formatted as you type.
-import { FormatError, format } from "./format.js";
+// Formatter page: paste JSON, SQL or XML and get it checked and formatted as you type.
+import { createEditor } from "./editor.js";
+import { FormatError, detect, format } from "./format.js";
+import { fixAll, lint } from "./lint.js";
 
 const $ = (id) => document.getElementById(id);
 const DEFAULTS = { kind: "auto", indent: "2", minify: false, upper: true };
 const EXT = { json: ".json", sql: ".sql", xml: ".xml" };
 const MIME = { json: "application/json", sql: "application/sql", xml: "application/xml" };
 const DRAFT_MAX = 2_000_000; // characters kept between openings of the panel
+const LINT_MAX = 3_000_000; // longer text is only checked when it can't be formatted
 let prefs = { ...DEFAULTS };
 let lastKind = "";
-let errorPos = -1;
 let timer;
+let jump = true; // go to the first problem: after opening, pasting, dropping a file or a fix
+const editor = createEditor({ root: $("editor"), box: $("input"), gutter: $("gutter"), marks: $("marks"), card: $("card") });
+editor.onfix = () => { jump = true; run(); };
 
 async function loadPrefs() {
   const { formatter } = (await chrome.storage?.local.get("formatter")) || {};
@@ -26,50 +31,79 @@ function savePrefs(change) {
   run();
 }
 
-function status(text, kind = "", gotoPos = -1) {
+function status(text, kind = "") {
   $("status-text").textContent = text;
   $("status").className = `fmt-status ${kind}`;
-  errorPos = gotoPos;
-  $("goto").hidden = gotoPos < 0;
 }
 
 function run() {
   clearTimeout(timer);
   const text = $("input").value;
-  $("upper-wrap").hidden = !(prefs.kind === "sql" || (prefs.kind === "auto" && lastKind === "sql"));
+  const jumpNow = jump;
+  jump = false;
+  const kind = prefs.kind === "auto" ? detect(text) : prefs.kind;
+  $("upper-wrap").hidden = kind !== "sql";
   if (!text.trim()) {
     $("output").value = "";
+    $("output").classList.remove("stale");
     $("kind-tag").hidden = true;
     lastKind = "";
+    showProblems("", [], jumpNow);
     status("Paste something to format it.");
     setButtons();
     return;
   }
+
   const indent = prefs.indent === "tab" ? "\t" : " ".repeat(Number(prefs.indent));
+  let result;
+  let error;
   try {
-    const r = format(prefs.kind, text, { indent, minify: prefs.minify, upper: prefs.upper });
-    lastKind = r.kind;
-    $("output").value = r.output;
-    $("output").classList.remove("stale");
-    $("kind-tag").textContent = r.kind.toUpperCase();
-    $("kind-tag").hidden = false;
-    const lines = r.output.split("\n").length;
-    const how = prefs.minify ? "Minified" : "Formatted";
-    const auto = prefs.kind === "auto" ? " (detected automatically)" : "";
-    status([`${how} ${r.kind.toUpperCase()}${auto} · ${lines} line${lines === 1 ? "" : "s"}`, ...r.notes].join(" · "), "ok");
+    result = format(prefs.kind, text, { indent, minify: prefs.minify, upper: prefs.upper });
   } catch (e) {
-    $("output").classList.add("stale"); // keep the last good result, greyed out
-    $("kind-tag").hidden = true;
-    if (e instanceof FormatError) status(`${(prefs.kind === "auto" ? detectLabel() : prefs.kind).toUpperCase()} error · ${e.message}`, "err", e.pos);
-    else status(e.message, e.undetected ? "warn" : "err");
+    error = e;
   }
-  $("upper-wrap").hidden = !(prefs.kind === "sql" || (prefs.kind === "auto" && lastKind === "sql"));
+  const problems = kind && (error || text.length <= LINT_MAX) ? lint(kind, text) : [];
+  if (error instanceof FormatError && !problems.some((p) => p.severity === "error")) {
+    problems.push({ from: error.pos, to: error.pos + 1, severity: "error", message: error.reason });
+  }
+  const count = (severity, word) => {
+    const n = problems.filter((p) => p.severity === severity).length;
+    return n ? `${n} ${word}${n === 1 ? "" : "s"}` : "";
+  };
+  const errors = count("error", "error");
+  const found = [errors, count("warning", "warning")].filter(Boolean).join(", ");
+
+  if (result) {
+    lastKind = result.kind;
+    $("output").value = result.output;
+    $("output").classList.remove("stale");
+    $("kind-tag").textContent = result.kind.toUpperCase();
+    const lines = result.output.split("\n").length;
+    const auto = prefs.kind === "auto" ? " (detected automatically)" : "";
+    status([found, `${prefs.minify ? "Minified" : "Formatted"} ${result.kind.toUpperCase()}${auto}`, `${lines} line${lines === 1 ? "" : "s"}`, ...result.notes]
+      .filter(Boolean).join(" · "), errors ? "err" : found ? "warn" : "ok");
+  } else {
+    if (kind !== lastKind) $("output").value = "";
+    $("output").classList.add("stale"); // keep the last good result, greyed out
+    if (error.undetected) status(error.message, "warn");
+    else status(found ? `${kind.toUpperCase()} · ${found}, highlighted in the input` : error.message, "err");
+  }
+  $("kind-tag").hidden = !result;
+  showProblems(kind, problems, jumpNow);
   setButtons();
 }
 
-function detectLabel() {
-  const t = $("input").value.trim();
-  return t.startsWith("<") ? "xml" : t.startsWith("{") || t.startsWith("[") ? "json" : "sql";
+function showProblems(kind, problems, jumpNow) {
+  editor.update(problems, jumpNow);
+  document.body.classList.toggle("has-errors", problems.some((p) => p.severity === "error"));
+  $("next").hidden = !problems.length;
+  const sure = problems.filter((p) => p.fix && !p.fix.guess).length;
+  $("fix-all").hidden = sure < 2;
+  $("fix-all").textContent = `Fix all ${sure}`;
+  $("fix-all").onclick = () => {
+    editor.change(0, $("input").value.length, fixAll(kind, $("input").value).text);
+    editor.onfix();
+  };
 }
 
 function setButtons() {
@@ -114,17 +148,6 @@ async function setupOpenTab() {
   });
 }
 
-// Select the character the error points at, and scroll to it.
-function gotoError() {
-  if (errorPos < 0) return;
-  const box = $("input");
-  box.focus();
-  box.setSelectionRange(errorPos, Math.min(errorPos + 1, box.value.length));
-  const line = box.value.slice(0, errorPos).split("\n").length;
-  const lh = parseFloat(getComputedStyle(box).lineHeight) || 18;
-  box.scrollTop = Math.max(0, (line - 4) * lh);
-}
-
 async function copy() {
   if ($("copy").disabled) return;
   await navigator.clipboard.writeText($("output").value);
@@ -154,6 +177,7 @@ async function save() {
 // ---------- wiring ----------
 
 $("input").addEventListener("input", later);
+$("input").addEventListener("paste", () => { jump = true; });
 $("input").addEventListener("keydown", (e) => {
   if (e.key === "Tab" && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
@@ -161,7 +185,8 @@ $("input").addEventListener("keydown", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); run(); }
+  if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); jump = true; run(); }
+  if (e.key === "F8") { e.preventDefault(); editor.step(e.shiftKey ? -1 : 1); }
   if (e.ctrlKey && e.shiftKey && (e.key === "C" || e.key === "c")) { e.preventDefault(); copy(); }
 });
 for (const r of document.querySelectorAll('input[name="kind"]')) {
@@ -174,7 +199,7 @@ $("clear").addEventListener("click", () => { $("input").value = ""; run(); keepD
 $("use").addEventListener("click", () => { $("input").value = $("output").value; run(); keepDraft(); });
 $("copy").addEventListener("click", copy);
 $("save").addEventListener("click", save);
-$("goto").addEventListener("click", gotoError);
+$("next").addEventListener("click", () => editor.step(1));
 
 // Drop a file onto the page to format its contents.
 document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
@@ -186,6 +211,7 @@ document.addEventListener("drop", async (e) => {
   if (!file) return;
   if (file.size > 20 * 1024 * 1024) { status(`${file.name} is over 20 MB, too big to format here.`, "err"); return; }
   $("input").value = await file.text();
+  jump = true;
   run();
   keepDraft();
 });

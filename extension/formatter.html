@@ -43,8 +43,15 @@
         <span class="spacer"></span>
         <button class="linkish" id="clear">Clear</button>
       </div>
-      <textarea id="input" class="code" spellcheck="false" wrap="off" autofocus
-        placeholder="Paste JSON, SQL or XML here, or drop a file.&#10;&#10;It's formatted as you type."></textarea>
+      <div class="editor" id="editor">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <div class="editor-main">
+          <div class="marks" id="marks" aria-hidden="true"></div>
+          <textarea id="input" class="code" spellcheck="false" wrap="off" autofocus aria-label="Input"
+            placeholder="Paste JSON, SQL or XML here, or drop a file.&#10;&#10;It's checked and formatted as you type."></textarea>
+        </div>
+        <div class="fix-card" id="card" role="group" aria-label="Problem and suggested fix" hidden></div>
+      </div>
     </section>
     <section class="pane">
       <div class="pane-head">
@@ -62,7 +69,9 @@
 
   <footer class="fmt-status" id="status" role="status">
     <span id="status-text">Paste something to format it.</span>
-    <button class="linkish" id="goto" hidden>Show in input</button>
+    <span class="spacer"></span>
+    <button class="linkish" id="next" title="Next problem (F8)" hidden>Next problem</button>
+    <button class="btn" id="fix-all" hidden>Fix all</button>
   </footer>
 
   <script type="module" src="formatter.js"></script>

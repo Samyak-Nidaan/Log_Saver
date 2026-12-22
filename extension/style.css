@@ -199,7 +199,7 @@ body.chooser { height: 100vh; overflow: hidden; }
 .summary b { color: var(--text); font-weight: 600; }
 .summary .to-type { color: var(--orange-text); font-weight: 700; }
 .foot .row { display: flex; align-items: center; gap: 8px; }
-.foot .spacer { flex: 1; }
+.spacer { flex: 1; }
 .hints { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
 
 /* success view */
@@ -276,6 +276,40 @@ textarea.code {
 textarea.code::placeholder { color: var(--muted); white-space: pre-wrap; }
 textarea.code[readonly] { background: var(--surface); }
 textarea.code.stale { opacity: .45; }
+/* Input with line numbers, highlighted problem lines and the fix card (editor.js; line height 20px) */
+.editor { flex: 1; min-height: 0; position: relative; display: flex; overflow: hidden; background: var(--bg); }
+.editor-main { flex: 1; min-width: 0; position: relative; display: flex; overflow: hidden; }
+.editor, .editor textarea.code { font: 13px/20px ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace; font-variant-ligatures: none; tab-size: 4; }
+.editor textarea.code { position: relative; z-index: 1; width: 100%; padding: 10px; background: transparent; }
+.gutter { position: relative; flex: none; overflow: hidden; background: var(--surface); border-right: 1px solid var(--border); color: var(--muted); user-select: none; }
+.gutter .ln { position: absolute; left: 0; right: 0; height: 20px; padding-right: 8px; text-align: right; font-size: 12px; }
+.gutter .ln.error { background: var(--err); color: var(--bg); font-weight: 700; cursor: pointer; }
+.gutter .ln.warning { background: var(--orange); color: var(--on-orange); font-weight: 700; cursor: pointer; }
+.marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.marks .band { position: absolute; left: 0; right: 0; height: 20px; background: var(--err-soft); }
+.marks .band.warning { background: var(--orange-soft); }
+.marks .row-mark { position: absolute; left: 0; top: 0; height: 20px; white-space: pre; color: transparent; }
+.marks u { text-decoration: underline wavy var(--err) 1.5px; text-decoration-skip-ink: none; text-underline-offset: 3px; }
+.marks u.warning { text-decoration-color: var(--orange); }
+.fix-card {
+  position: absolute; z-index: 2; width: max-content; max-width: min(420px, calc(100% - 60px)); box-sizing: border-box; padding: 8px 10px;
+  background: var(--bg); border: 1px solid var(--err); border-left-width: 4px; border-radius: 8px; box-shadow: var(--shadow);
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+.fix-card[hidden] { display: none; }
+.fix-card.warning { border-color: var(--orange); }
+.fix-card .msg { padding-right: 20px; overflow-wrap: anywhere; }
+.fix-card .x { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+.fix-card .preview { margin-top: 6px; }
+.fix-card .preview code { display: block; padding: 3px 6px; border-radius: 5px; background: var(--surface-2); font: 12px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fix-card .preview code + code { margin-top: 3px; }
+.fix-card del { background: var(--err-soft); color: var(--err); }
+#use { gap: 4px; }
+.fix-card ins { padding: 0 2px; border-radius: 3px; background: var(--ok-soft); color: var(--ok); text-decoration: none; font-weight: 700; }
+.fix-card .acts { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 8px; }
+.fix-card .acts .btn { padding: 4px 10px; font-size: 12.5px; white-space: normal; }
+.fmt-status .btn { padding: 4px 10px; font-size: 12.5px; }
+.fmt-status .btn[hidden], .fmt-status .linkish[hidden] { display: none; }
 .fmt-status { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--border); color: var(--muted); min-height: 20px; overflow-wrap: anywhere; }
 .fmt-status.ok { color: var(--blue-text); }
 .fmt-status.err { color: var(--err); background: var(--err-soft); }
@@ -294,7 +328,8 @@ body.formatter.drop .fmt-panes { outline: 3px dashed var(--orange); outline-offs
   .pane + .pane { border-top: 1px solid var(--border); }
   .pane-head { padding: 6px 10px; gap: 6px; }
   .pane-head .btn { padding: 4px 8px; font-size: 12.5px; }
-  textarea.code { padding: 10px 12px; font-size: 12.5px; }
+  textarea#output { padding: 10px 12px; font-size: 12.5px; }
+  body.has-errors .fmt-panes { grid-template-rows: minmax(150px, 3fr) minmax(90px, 2fr); } /* more room to fix */
   .fmt-status { padding: 7px 12px; font-size: 12.5px; }
 }
 @media (max-width: 400px) {

@@ -13,7 +13,7 @@ export class FormatError extends Error {
   }
 }
 
-function lineCol(text, pos) {
+export function lineCol(text, pos) {
   const before = text.slice(0, Math.max(0, pos));
   const line = before.split("\n").length;
   return { line, col: pos - before.lastIndexOf("\n") };
@@ -31,9 +31,24 @@ export function detect(text) {
   if (t.startsWith("<")) return "xml";
   if (t[0] === "{" || t[0] === "[" || (t[0] === '"' && /^\s*[{[]/.test(tryString(t)))) return "json";
   const body = t.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))+/, "").trim();
-  if (SQL_START.test(body)) return "sql";
+  if (SQL_START.test(body.replace(/^\(+\s*/, ""))) return "sql";
+  if (nearWord(/^[A-Za-z]+(?=\s)/.exec(body)?.[0], ["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE"])) return "sql"; // SELCT * FROM
   if (/^[-\d]|^(true|false|null)$/.test(t)) return "json";
   return "";
+}
+
+// The word in `list` that w is one typo away from (a letter missing, extra, wrong or swapped), or "".
+export function nearWord(w, list) {
+  if (!w || w.length < 3) return "";
+  const a = w.toUpperCase();
+  const oneOff = (b) => {
+    if (a === b || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) ||
+      (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  };
+  return list.find(oneOff) || "";
 }
 
 function tryString(t) {
@@ -75,7 +90,7 @@ function jsonTokens(text) {
     if (c === "-" || (c >= "0" && c <= "9")) {
       JSON_NUM.lastIndex = i;
       const m = JSON_NUM.exec(text);
-      if (!m) throw new FormatError(`bad number`, text, i);
+      if (!m || /[\w.+-]/.test(text[i + m[0].length] || "")) throw new FormatError("this isn't a valid number (text needs double quotes)", text, i);
       toks.push({ t: "n", v: m[0], at: i }); i += m[0].length; continue;
     }
     const w = /^[A-Za-z_]\w*/.exec(text.slice(i, i + 40))?.[0];
@@ -256,9 +271,6 @@ function xmlNodes(text) {
 export function formatXML(text, { indent = "  ", minify = false } = {}) {
   const nodes = xmlNodes(text.replace(/^\uFEFF/, ""));
   const notes = [];
-  const tops = nodes.filter((n) => n.type === "el").length;
-  if (tops > 1) notes.push(`${tops} top-level elements (an XML fragment, not a single document).`);
-  if (nodes.some((n) => n.type === "text" && n.raw.trim())) notes.push("Text outside any element was kept as is.");
   const out = [];
   const open = (n) => `<${[n.name, ...n.attrs].join(" ")}`;
   const isBlank = (n) => n.type === "text" && !n.raw.trim();
@@ -313,49 +325,174 @@ const KEYWORDS = new Set(`
   COUNT SUM AVG MIN MAX COALESCE NULLIF CONVERT ISNULL IFNULL NVL ROUND UPPER LOWER TRIM LTRIM RTRIM SUBSTRING
   LENGTH LEN CONCAT DATEADD DATEDIFF GETDATE NOW EXTRACT ROW_NUMBER RANK DENSE_RANK LAG LEAD
 `.trim().split(/\s+/));
-const FUNCS = new Set("COUNT SUM AVG MIN MAX COALESCE NULLIF CAST CONVERT ISNULL IFNULL NVL ROUND UPPER LOWER TRIM LTRIM RTRIM SUBSTRING LENGTH LEN CONCAT DATEADD DATEDIFF GETDATE NOW EXTRACT ROW_NUMBER RANK DENSE_RANK LAG LEAD".split(" "));
+const FUNCS = new Set("COUNT SUM AVG MIN MAX COALESCE NULLIF CAST CONVERT ISNULL IFNULL NVL ROUND UPPER LOWER TRIM LTRIM RTRIM SUBSTRING LENGTH LEN CONCAT DATEADD DATEDIFF GETDATE NOW EXTRACT ROW_NUMBER RANK DENSE_RANK LAG LEAD REPLACE LEFT RIGHT IF".split(" "));
 // Clauses whose contents stay on the same line: "LIMIT 10", "UPDATE t", "UNION ALL".
 const INLINE_CLAUSES = new Set(["LIMIT", "OFFSET", "FETCH", "UPDATE", "INSERT INTO", "DELETE FROM", "DELETE", "MERGE INTO",
   "UNION ALL", "UNION", "EXCEPT", "INTERSECT", "USING", "WHEN MATCHED", "WHEN NOT MATCHED"]);
 
-function sqlTokens(text) {
+export const isKeyword = (w) => KEYWORDS.has(w.toUpperCase());
+
+const re = {
+  ws: /\s+/y,
+  lc: /--[^\n]*/y,
+  // Text between curly quotes (pasted from Word, Teams, Outlook): kept as typed.
+  curly: /[\u2018\u2019\u201A\u201B][^\u2018\u2019\u201A\u201B'\n]*[\u2018\u2019\u201A\u201B']|[\u201C\u201D\u201E][^\u201C\u201D\u201E"\n]*[\u201C\u201D\u201E"]/y,
+  prefix: /(?:N|E|B|X|R|U&|_utf8(?:mb4)?)(?=')/iy, // N'text', E'text\n', X'FF'
+  dollar: /\$(?:[A-Za-z_]\w*)?\$/y, // $$ body $$
+  // Placeholders: :id  $1  ${x}  #{x}  {{x}}  {1}  %(x)s  ?1
+  ph: /:[A-Za-z_]\w*|\$\d+|[$#]\{[^}\n]*\}|\{\{[^\n]*?\}\}|\{[\w.:]+\}|%\(\w+\)s|\?\d*(?![|&-])/y,
+  num: /0x[0-9a-f]+|\d+(?:\.\d*)?(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?/iy,
+  word: /[@#$]{0,2}[\p{L}_](?:[\p{L}\p{N}_$]|[#@](?!>))*/uy,
+  op: /<=>|!~\*|->>|#>>|\|\|=|<=|>=|<>|!=|!<|!>|!~|~\*|==|\|\||&&|::|:=|->|=>|#>|@>|<@|\*\*|[-+*/%&|^]=|[-+*/%=<>!~&|^:]/y,
+  go: /GO(?:[ \t]+\d+)?(?=[ \t]*(?:\r?\n|$))/iy,
+  after: /[\p{L}_]\w*/uy,
+};
+const at = (r, text, i) => { r.lastIndex = i; return r.exec(text)?.[0]; };
+
+// Splits SQL into { t, v, at, end, gap }; gap = there was whitespace before it.
+// Quoted text is always one token, exactly as typed.
+// With `problems` (an array) it reports quoting mistakes there and carries on; without, it throws.
+export function sqlTokens(text, problems) {
+  // Backslash is an ordinary character in standard SQL ('C:\'), an escape in MySQL ('it\'s').
+  // Take the reading in which every string is closed.
+  for (const opts of [{}, { backslash: true }]) {
+    const found = [];
+    const toks = scanSql(text, opts, found);
+    if (!found.some((p) => p.unclosed)) { problems?.push(...found); return toks; }
+  }
+  // Neither works: a quote is missing. Blame the first line whose string doesn't end on it.
+  const found = [];
+  const toks = scanSql(text, { byLine: true }, found);
+  if (!problems) {
+    const p = found.find((x) => x.unclosed);
+    throw new FormatError(p.message, text, p.from);
+  }
+  problems.push(...found);
+  return toks;
+}
+
+function scanSql(text, { backslash = false, byLine = false }, found) {
   const toks = [];
   let i = 0;
-  const push = (t, v) => toks.push({ t, v });
+  let gap = true;
+  const push = (t, end, extra) => {
+    toks.push({ t, v: text.slice(i, end), at: i, end, gap, ...extra });
+    i = end;
+    gap = false;
+  };
+  const lineEnd = (p) => { const n = text.indexOf("\n", p); return n < 0 ? text.length : n; };
+  const unclosed = (from, what, missing) => {
+    // Suggest closing at the end of the line, before any ; , or ) that ends it.
+    const eol = lineEnd(from);
+    const body = text.slice(from, eol).replace(/\s+$/, "");
+    const tail = /[;,)\s]*$/.exec(body)[0].length;
+    const put = from + Math.max(1, body.length - tail);
+    found.push({
+      from, to: from + body.length, unclosed: true, message: `${what} is never closed (missing ${missing})`,
+      fix: { label: `Add ${missing}`, guess: true, edits: [{ from: put, to: put, text: missing }] },
+    });
+    return put;
+  };
+
+  // End of the '…' string that opens at p, or -1.
+  const stringEnd = (p, escapes, apostrophes) => {
+    for (let j = p + 1; j < text.length; j++) {
+      const c = text[j];
+      if (c === "\\") {
+        if (escapes || (text[j + 1] === "'" && /\w/.test(text[j + 2] || ""))) j++; // it\'s
+      } else if (c === "'") {
+        if (text[j + 1] === "'") { j++; continue; }
+        // 'it's ok': a letter on both sides is an apostrophe, unless a keyword follows ('a'AS x).
+        if (apostrophes && /\p{L}/u.test(text[j - 1]) && /\p{Ll}/u.test(text[j + 1] || "") && !isKeyword(at(re.after, text, j + 1))) {
+          apostrophes.push(j);
+          continue;
+        }
+        return j + 1;
+      } else if (c === "\n" && byLine) return -1;
+    }
+    return -1;
+  };
+  const readString = (p, escapes) => {
+    const apostrophes = [];
+    let end = stringEnd(p, escapes, apostrophes);
+    if (end < 0 && apostrophes.length) { apostrophes.length = 0; end = stringEnd(p, escapes); }
+    for (const j of apostrophes) {
+      found.push({
+        from: j, to: j + 1, message: "An apostrophe inside a string has to be doubled",
+        fix: { label: "Write '' instead of '", edits: [{ from: j, to: j + 1, text: "''" }] },
+      });
+    }
+    return end < 0 ? unclosed(p, "This string", "'") : end;
+  };
+
   while (i < text.length) {
-    const c = text[i], rest = text.slice(i);
+    const c = text[i];
     let m;
-    if (/\s/.test(c)) {
-      const nlCount = (/^\s+/.exec(rest)[0].match(/\n/g) || []).length;
-      if (nlCount > 1) push("blank", "");
-      i += /^\s+/.exec(rest)[0].length; continue;
-    }
-    if (rest.startsWith("--")) { m = /^--[^\n]*/.exec(rest)[0]; push("lc", m.trimEnd()); i += m.length; continue; }
-    if (rest.startsWith("/*")) {
+    if ((m = at(re.ws, text, i))) { i += m.length; gap = true; continue; }
+    if ((m = at(re.lc, text, i))) { push("lc", i + m.trimEnd().length); continue; }
+    if (c === "/" && text[i + 1] === "*") {
       const j = text.indexOf("*/", i + 2);
-      if (j < 0) throw new FormatError("comment is never closed (missing */)", text, i);
-      push("bc", text.slice(i, j + 2)); i = j + 2; continue;
+      if (j < 0) {
+        const end = text.trimEnd().length;
+        found.push({
+          from: i, to: Math.min(lineEnd(i), end), unclosed: true, message: "This comment is never closed (missing */)",
+          fix: { label: "Add */ at the end of the line", guess: true, edits: [{ from: Math.min(lineEnd(i), end), to: Math.min(lineEnd(i), end), text: " */" }] },
+        });
+        push("bc", Math.min(lineEnd(i), end));
+      } else push("bc", j + 2);
+      continue;
     }
-    if (c === "'" || c === '"' || c === "`" || c === "[") {
+    if (c === "'") {
+      // ''%%'': quotes doubled because the SQL sits inside another SQL string.
+      if (text[i + 1] === "'" && /[^\s'"`,;:()|+=<>*/\]&-]/.test(text[i + 2] || " ") && !isKeyword(at(re.after, text, i + 2) || "")) {
+        const j = text.indexOf("''", i + 2);
+        if (j > 0 && !/['\n]/.test(text.slice(i + 2, j))) { push("str", j + 2); continue; }
+      }
+      push("str", readString(i, backslash));
+      continue;
+    }
+    if ((m = at(re.prefix, text, i))) { push("str", readString(i + m.length, backslash || /^e$/i.test(m))); continue; }
+    if ((m = at(re.curly, text, i))) { push(/[\u201C-\u201E]/.test(c) ? "id" : "str", i + m.length, { curly: true }); continue; }
+    if (c === '"' || c === "`" || c === "[") {
       const close = c === "[" ? "]" : c;
       let j = i + 1;
-      for (; j < text.length; j++) {
-        if (text[j] === close) {
-          if (text[j + 1] === close && c !== "[") { j++; continue; } // '' or "" escape
-          break;
-        }
-        if (c === "'" && text[j] === "\\" && text[j + 1]) j++;
+      while (j < text.length && !(text[j] === close && (c === "[" || text[j + 1] !== close)) && !(byLine && text[j] === "\n")) {
+        j += text[j] === close ? 2 : 1;
       }
-      if (j >= text.length) throw new FormatError(c === "'" ? "string is never closed (missing ')" : `quoted name is never closed (missing ${close})`, text, i);
-      push(c === "'" ? "str" : "id", text.slice(i, j + 1)); i = j + 1; continue;
+      if (j < text.length && text[j] === close) push("id", j + 1);
+      else push("id", unclosed(i, "This quoted name", close));
+      continue;
     }
-    if ((m = /^(?:0x[0-9a-f]+|\d+(?:\.\d*)?(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)/i.exec(rest))) { push("num", m[0]); i += m[0].length; continue; }
-    if ((m = /^[@#$]?[A-Za-z_\u00C0-\uFFFF][\w$#@\u00C0-\uFFFF]*/.exec(rest))) { push("word", m[0]); i += m[0].length; continue; }
-    if ((m = /^(?:<=|>=|<>|!=|\|\||::|:=|->>|->|=>|\*\*|[-+*/%=<>!~&|^:?])/.exec(rest))) { push("op", m[0]); i += m[0].length; continue; }
-    if ("(),;.".includes(c)) { push(c, c); i++; continue; }
-    push("other", c); i++;
+    if (c === "$" && (m = at(re.dollar, text, i))) {
+      const j = text.indexOf(m, i + m.length);
+      if (j > 0) { push("str", j + m.length); continue; }
+    }
+    if ((toks.length === 0 || text.slice(text.lastIndexOf("\n", i - 1) + 1, i).trim() === "") && (m = at(re.go, text, i))) { push("go", i + m.length); continue; }
+    if (!(c === ":" && text[i + 1] === ":") && (m = at(re.ph, text, i))) { push("ph", i + m.length); continue; }
+    if ((m = at(re.num, text, i))) { push("num", i + m.length); continue; }
+    if ((m = at(re.word, text, i))) { push("word", i + m.length); continue; }
+    if ((m = at(re.op, text, i))) { push("op", i + m.length); continue; }
+    if ("(),;.".includes(c)) { push(c, i + 1); continue; }
+    push("other", i + 1);
   }
   return toks;
+}
+
+// No space between two tokens? `table`: t follows a table name, as in "INSERT INTO t (a, b)".
+function sqlGlue(prev, t, table = false) {
+  if (!prev || prev.t === "(" || prev.t === "." || [",", ")", ".", ";"].includes(t.t)) return true;
+  if (t.v === "::" || prev.v === "::" || prev.unary) return true;
+  if (t.t === "(") {
+    if (prev.t === "word") return (!isKeyword(prev.v) || FUNCS.has(prev.v.toUpperCase())) && !table;
+    return prev.t === "id" && !t.gap && !table;
+  }
+  // Typed without a space, and a space could change the meaning: leave it.
+  if (t.gap) return false;
+  if (t.t === "other" || prev.t === "other") return true;
+  if (/^[-#]>>?$/.test(t.v) || /^[-#]>>?$/.test(prev.v)) return true; // data->>'key'
+  if (t.t === "op" && prev.t === "op") return !["-", "+", "~"].includes(t.v);
+  const operand = (prev.t === "word" && !isKeyword(prev.v)) || prev.t === "id" || prev.t === "ph";
+  return operand && (t.t === "ph" || t.v[0] === "[");
 }
 
 export function formatSQL(text, { indent = "  ", minify = false, upper = true } = {}) {
@@ -375,7 +512,7 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
     if (hit) {
       const n = hit.split(" ").length;
       const orig = toks.slice(i, i + n).map((t) => t.v).join(" ");
-      merged.push({ t: JOINS.includes(hit) ? "join" : "clause", v: upper ? hit : orig, key: hit });
+      merged.push({ t: JOINS.includes(hit) ? "join" : "clause", v: upper ? hit : orig, key: hit, gap: toks[i].gap });
       i += n - 1;
     } else merged.push(toks[i]);
   }
@@ -384,12 +521,9 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
     let s = "";
     let prev = null;
     for (const t of merged) {
-      if (t.t === "blank") continue;
-      let v = t.t === "lc" ? `/* ${t.v.slice(2).trim()} */` : t.t === "word" ? word(t) : t.v;
-      const glue = !prev || prev.t === "(" || prev.t === "." || t.t === "," || t.t === ")" || t.t === "." || t.t === ";" ||
-        (t.t === "(" && prev.t === "word" && (!KEYWORDS.has(prev.v.toUpperCase()) || FUNCS.has(prev.v.toUpperCase()))) ||
-        (t.v === "::" || prev.v === "::");
-      s += (glue ? "" : " ") + v;
+      if (t.t === "go") { s += `\n${t.v}\n`; prev = null; continue; } // must stay on its own line
+      const v = t.t === "lc" ? `/* ${t.v.slice(2).trim()} */` : t.t === "word" ? word(t) : t.v;
+      s += (sqlGlue(prev, t) ? "" : " ") + v;
       prev = t;
     }
     if (merged.some((t) => t.t === "lc")) notes.push("-- comments became /* */ so they survive on one line.");
@@ -412,22 +546,29 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
   const flush = () => { if (line.trim()) lines.push(line.replace(/\s+$/, "")); line = ""; prev = null; };
   const newLine = (depth) => { flush(); lineDepth = Math.max(0, depth); line = pad(depth); };
   const put = (v, t) => {
-    const glue = !prev || prev.t === "(" || prev.t === "." || t.t === "," || t.t === ")" || t.t === "." || t.t === ";" ||
-      (t.t === "(" && prev.t === "word" && (!KEYWORDS.has(prev.v.toUpperCase()) || FUNCS.has(prev.v.toUpperCase())) &&
-        !(sinceClause === 1 && TABLE_CLAUSES.has(lastClause))) ||
-      t.v === "::" || prev.v === "::" || (prev.t === "op" && prev.unary);
+    const glue = sqlGlue(prev, t, sinceClause === 1 && TABLE_CLAUSES.has(lastClause));
     line += (glue || /^\s*$/.test(line) ? "" : " ") + v;
     prev = t;
     sinceClause++;
   };
   const body = () => cur().base + 1 + caseDepth;
+  let between = false; // the next AND belongs to BETWEEN
+  const reset = () => {
+    levels.length = 1; levels[0].clause = ""; paren = 0; parenStack.length = 0; caseDepth = 0; between = false;
+  };
 
   for (let i = 0; i < merged.length; i++) {
     const t = merged[i];
-    const next = merged[i + 1];
-    if (t.t === "blank") continue;
+    const next = merged.slice(i + 1, i + 4).find((n) => n.t !== "lc" && n.t !== "bc");
+    if (t.t === "go") { // batch separator: alone on its line
+      flush(); lines.push(t.v, ""); reset();
+      continue;
+    }
     if (t.t === "clause") {
       const L = cur();
+      // Not a clause of this statement: OVER (PARTITION BY a ORDER BY b), EXTRACT(YEAR FROM d),
+      // t WITH (NOLOCK), FOR UPDATE, ON DELETE.
+      if (paren || (t.key === "WITH" && next?.t === "(") || ["FOR", "ON", "AFTER"].includes(kw(merged[i - 1]))) { put(t.v, t); continue; }
       // INTO right after INSERT/SELECT stays on the line; a SET inside UPDATE starts a clause.
       if (t.key === "INTO" && !["SELECT", "SELECT DISTINCT"].includes(L.clause)) { put(t.v, t); sinceClause = 0; lastClause = "INTO"; continue; }
       L.clause = t.key;
@@ -445,7 +586,9 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
     }
     const K = kw(t);
     if (K === "ON" && !paren && cur().clause === "FROM") { newLine(cur().base + 2); put(word(t), t); continue; }
-    if ((K === "AND" || K === "OR") && !paren && !caseDepth && kw(merged[i - 2]) !== "BETWEEN" &&
+    if (K === "BETWEEN" && !paren) between = true;
+    if (K === "AND" && !paren && between) { between = false; put(word(t), t); continue; }
+    if ((K === "AND" || K === "OR") && !paren && !caseDepth &&
         ["WHERE", "HAVING", "FROM", "WHEN MATCHED", "WHEN NOT MATCHED", "QUALIFY"].includes(cur().clause)) {
       newLine(cur().clause === "FROM" ? cur().base + 2 : body());
       put(word(t), t);
@@ -483,7 +626,7 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
     if (t.t === ";") {
       put(";", t);
       flush(); lines.push("");
-      levels.length = 1; levels[0].clause = ""; paren = 0; parenStack.length = 0; caseDepth = 0;
+      reset();
       continue;
     }
     if (t.t === "lc") { put(t.v, t); flush(); line = pad(body()); continue; }
@@ -494,6 +637,5 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
   }
   flush();
   while (lines.length && !lines.at(-1).trim()) lines.pop();
-  if (parenStack.length) notes.push(`${parenStack.length} "(" never closed.`);
   return { output: lines.join("\n"), notes };
 }
