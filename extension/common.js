@@ -12,7 +12,8 @@ export const DEFAULTS = {
   skipChosen: true, // no chooser when the browser asked where to save, or the file is outside Downloads
   display: "sidebar", // "sidebar" (docked in the page) | "window" (small window)
   recent: [], // most recently used folders, newest first
-  zipAction: "logs", // "logs" = extract as logs, "move" = keep the zip as-is
+  recentExtract: [], // the same, for extracted zips only
+  zipAction: "logs", // "logs" = extract the files, "move" = keep the zip as-is
   datType: ".json", // last type chosen for .dat files ("" = keep .dat)
 };
 
@@ -33,10 +34,10 @@ export async function setSettings(values) {
   await chrome.storage.local.set(values);
 }
 
-export async function addRecent(folder) {
-  const { recent } = await getSettings();
-  const next = [folder, ...recent.filter((f) => f.toLowerCase() !== folder.toLowerCase())];
-  await setSettings({ recent: next.slice(0, MAX_RECENT) });
+export async function addRecent(folder, extracted = false) {
+  const { recent, recentExtract } = await getSettings();
+  const add = (list) => [folder, ...list.filter((f) => f.toLowerCase() !== folder.toLowerCase())].slice(0, MAX_RECENT);
+  await setSettings({ recent: add(recent), ...(extracted && { recentExtract: add(recentExtract) }) });
 }
 
 // Send one message to the native helper; resolves with its reply or rejects with a readable error.

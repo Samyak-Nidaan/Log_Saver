@@ -5,8 +5,9 @@ Files a finished download into a folder the user picks:
 
   move   any download -> chosen folder, optionally changing its type
          (e.g. data.dat -> data.json). Never overwrites: "name (2).ext".
-  logs   a zip (or single file) is extracted into <logs folder>/Extracted and the
-         files renamed Client_yyyyMMdd_HHmmss[_n].ext (.dat -> .log), like zip_watcher.py.
+  logs   a zip (or single file) is extracted into the chosen folder and the files
+         renamed Client_yyyyMMdd_HHmmss[_n].ext (.dat -> .log), like zip_watcher.py.
+         In a folder named "logs" they go into its Extracted subfolder.
 
 The download is deleted from Downloads afterwards.
 Browsers can only write to their own Downloads folder, which is why this helper exists.
@@ -43,8 +44,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # This tool's own folder (log_saver, Log_Saver-main, ...): never offered as a destination.
 SELF_DIR = Path(__file__).resolve().parents[1]
 LIST_DEPTH = 4  # how deep under ROOT to list folders
-LOGS_NAME = "logs"  # folders with this name (case-insensitive) can take "logs" extraction
-LOGS_OUT = "Extracted"  # output subfolder inside a logs folder
+LOGS_NAME = "logs"  # folders with this name (case-insensitive) are suggested first for extraction
+LOGS_OUT = "Extracted"  # extracting into a logs folder uses this subfolder; other folders are used as they are
 LOGS_MAP = {".dat": ".log"}  # type change applied when extracting logs
 SKIP_DIRS = {".venv", ".git", "node_modules", "__pycache__"}
 # ==================
@@ -92,13 +93,6 @@ def existing_dir(path: str) -> Path:
     if not p.is_absolute() or not p.is_dir():
         raise ValueError(f"Folder not found: {path}")
     return p.resolve()
-
-
-def logs_dir(path: str) -> Path:
-    p = existing_dir(path)
-    if p.name.lower() != LOGS_NAME:
-        raise ValueError(f"Logs can only be extracted into a '{LOGS_NAME}' folder: {path}")
-    return p
 
 
 def norm_ext(e: str | None) -> str:
@@ -156,7 +150,7 @@ def move(src: Path, folder: Path, ext: str) -> Path:
 
 
 def extract_logs(src: Path, folder: Path) -> tuple[Path, list[Path]]:
-    out = folder / LOGS_OUT
+    out = folder / LOGS_OUT if folder.name.lower() == LOGS_NAME else folder
     out.mkdir(exist_ok=True)
     written = []
     with tempfile.TemporaryDirectory(dir=out, prefix="_tmp_") as tmp:
@@ -315,7 +309,7 @@ def handle(msg: dict) -> dict:
             raise FileNotFoundError(f"Downloaded file not found: {src}")
         action = msg.get("action", "move")
         if action == "logs":
-            out, files = extract_logs(src, logs_dir(msg.get("dest", "")))
+            out, files = extract_logs(src, existing_dir(msg.get("dest", "")))
         elif action == "move":
             out = existing_dir(msg.get("dest", ""))
             files = [move(src, out, norm_ext(msg.get("ext")))]

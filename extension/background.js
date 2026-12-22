@@ -137,7 +137,7 @@ async function dropJob(id) {
 
 async function save(request) {
   const res = await callHost(request);
-  await addRecent(request.dest);
+  await addRecent(request.dest, request.action === "logs");
   if (extOf(request.src) === ".zip") await setSettings({ zipAction: request.action });
   else if (extOf(request.src) === ".dat") await setSettings({ datType: normExt(request.ext || "") });
   await flashBadge("✓", "#1565c0");

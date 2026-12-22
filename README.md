@@ -50,15 +50,17 @@ location*. When the browser asks for every file, the popup says so, since Log Sa
 will then never appear; turn the browser setting off to use Log Saver instead.
 
 - **File card**: name, size and the site it came from.
-- **What should happen?** (zips): **Extract as logs** or **Keep as a zip**; see
-  [Downloaded .zip files](#downloaded-zip-files-extract-as-logs).
+- **What should happen?** (zips): **Extract the files** or **Keep as a zip**; see
+  [Downloaded .zip files](#downloaded-zip-files).
 - **Save as type** (`.dat` files): Keep .dat, .json, .xml, .txt, .log, .csv, or type any
   other. The last choice is remembered (first time: `.json`). Other files have it behind
   **Change file type…**.
 - **Where to?**: every folder under the project folder (4 levels deep). Search matches
   every word (`acme res` → Acme-Corp › results). **Recent** folders are one click.
   The client named in the file is marked **Suggested** and pre-selected.
-  **Browse…** opens a Windows folder picker for any other folder.
+  **Browse…** opens a Windows folder picker for any other folder; the one you pick is
+  selected straight away, so all that's left is **Save** (<kbd>Enter</kbd>). When a file
+  doesn't name a client, the folder used last is pre-selected, including browsed ones.
 - The footer says exactly what will happen, e.g. *Save acme_1796.json to Acme-Corp › results*.
 
 Keyboard: <kbd>↑</kbd>/<kbd>↓</kbd> pick a folder, <kbd>Enter</kbd> save,
@@ -74,7 +76,7 @@ recent folders (click one to open it) and shows whether the helper is connected.
 
 The theme is blue and orange on white, or on black when Windows / the browser is in dark mode.
 
-## Downloaded .zip files (Extract as logs)
+## Downloaded .zip files
 
 This is about zips you download while Log Saver is running (not about installing
 Log Saver; for that see [Install](#install-per-user-per-machine)). When a `.zip`
@@ -82,21 +84,21 @@ starts downloading, the panel asks **What should happen?**
 
 | Choice | Where it can go | What you get |
 |---|---|---|
-| **Extract as logs** (default) | Only folders named `logs` (any client, any depth) | The files inside, renamed, in `<logs>\Extracted` |
+| **Extract the files** (default) | Any folder (or **Browse…**) | The files inside, renamed, in that folder (in a folder named `logs`: in its `Extracted` subfolder) |
 | **Keep as a zip** | Any folder (or **Browse…**) | The `.zip` itself, unchanged |
 
-Your last choice is remembered for the next zip. For **Extract as logs** the panel
-pre-selects the `logs` folder of the client named in the file (`acme_logs.zip` →
-Acme-Corp › logs), otherwise the last one you used.
+Your last choice is remembered for the next zip. For **Extract the files** the
+panel pre-selects the folder last used for the client named in the file, or that client's
+`logs` folder (`acme_logs.zip` → Acme-Corp › logs), otherwise the last one you extracted to.
 
-### Extract as logs
+### Extract the files
 
-This does what `zip_watcher.py` did:
+This does what `zip_watcher.py` did, for any folder. Files go straight into the folder you
+pick; only a folder named `logs` gets an `Extracted` subfolder (created if missing).
 
-1. The zip is unpacked into a temporary folder inside `<logs>\Extracted`
-   (created if missing), so nothing half-written ever shows up there.
+1. The zip is unpacked into a temporary folder there, so nothing half-written ever shows up.
 2. Every file in the zip is kept, including files in subfolders, which are
-   flattened into `Extracted`. System junk is skipped: `__MACOSX\`, `.DS_Store`, `Thumbs.db`.
+   flattened into one folder. System junk is skipped: `__MACOSX\`, `.DS_Store`, `Thumbs.db`.
 3. Files are renamed `<zip name>_<yyyyMMdd>_<HHmmss>`, with the time of extraction.
    Files are numbered in path order: the first has no number, then `_2`, `_3`…
 4. `.dat` files become `.log`; other types keep their extension.
@@ -119,7 +121,6 @@ Acme-Corp\logs\Extracted\
   tag (`Acme-Corp_20261217_155143-2.log`, `…-2_2.txt`, …).
 - **Bad or empty zip**: nothing is extracted, the zip stays in Downloads, and the
   panel shows the error.
-- **Browse…** works too, but the folder you pick must be named `logs`.
 
 ### Keep as a zip
 
@@ -147,9 +148,21 @@ Everything runs inside the extension; nothing is sent anywhere.
   only text stay on one line.
 - **SQL** puts each clause on its own line with its contents indented, one column per
   line, `AND` / `OR` and joins on their own lines, subqueries and `CASE` indented.
-  Strings, quoted names (`"…"`, `[…]`, `` `…` ``) and comments are left untouched.
-- **Errors** name the line and column (e.g. *missing "," at the end of line 4*);
-  **Show in input** jumps there. The last good result stays visible, greyed out.
+  Strings (also `''%%''` and `N'…'`), quoted names (`"…"`, `[…]`, `` `…` ``), placeholders
+  (`:id`, `@@x`, `${x}`) and comments are left untouched; `GO` stays on its own line.
+- **Checks as you type** (linting). Every problem is highlighted on its own line, red for
+  errors and orange for warnings, and a card on that line says what's wrong, shows the
+  suggested change and applies it with one click (<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it).
+  **Next problem** or <kbd>F8</kbd> moves on; **Fix all** applies every fix that has only one
+  sensible answer. Guesses (a likely typo, where a string should end) are only ever applied
+  one by one. The last good result stays visible, greyed out, until the text is valid.
+  - JSON: missing or extra commas, brackets and quotes, single or curly quotes, unquoted keys,
+    comments, `True` / `None`, backslashes, line breaks in strings, escaped JSON, duplicate keys.
+  - XML: unclosed or mismatched tags, a plain `&` or `<`, unquoted or repeated attributes,
+    HTML entities such as `&nbsp;`, more than one root element.
+  - SQL: unclosed strings and brackets, extra or missing commas, curly quotes, mistyped keywords
+    (`FORM`, `WHER`), `= NULL`, clauses in the wrong order, `CASE` without `END`, `JOIN` without
+    `ON`, `UPDATE` / `DELETE` without `WHERE`. It doesn't know your tables or columns.
 - **Copy** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>), **Use as input**, and **Save as file…**,
   which downloads it as `formatted_<date>_<time>.json/.sql/.xml` so the Log Saver panel
   can file it into a client folder.
@@ -246,6 +259,6 @@ Run `log_saver\uninstall.ps1`, remove the extension from `chrome://extensions` /
 
 ## Notes
 
-- Plain saves accept any existing folder; "Extract as logs" only folders named `logs`.
+- Saving and extracting accept any existing folder.
 - The sidebar needs the extension's *site access* to be "On all sites"
   (the default). If you restrict it, the small window is used instead.

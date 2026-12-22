@@ -26,6 +26,7 @@ let root = "";
 let allFolders = [];
 let logsFolders = [];
 let browsed = []; // picked with Browse...
+let picked = false; // the user chose the folder (not just the suggestion)
 let action = "move"; // "move" | "logs"
 let newType = ""; // "" = keep the file's own type
 let selected = "";
@@ -117,7 +118,7 @@ function formatBytes(n) {
   return `${n.toFixed(i && n < 10 ? 1 : 0)} ${u[i]}`;
 }
 
-// ---------- zip: extract as logs or keep ----------
+// ---------- zip: extract or keep ----------
 
 function renderZip() {
   $("zip-step").hidden = false;
@@ -126,7 +127,7 @@ function renderZip() {
     r.checked = r.value === action;
     r.addEventListener("change", () => {
       action = r.value;
-      selected = "";
+      if (!picked) selected = "";
       renderFolders();
     });
   }
@@ -184,8 +185,18 @@ function setType(t, fromInput = false) {
 
 // ---------- folders ----------
 
-function candidates() {
-  return action === "logs" ? logsFolders : allFolders;
+const includes = (list, f) => list.some((x) => same(x, f));
+const isLogs = (f) => baseName(f).toLowerCase() === "logs";
+
+// The folder to start on: the one last used for the client named in the file, else that
+// client's (logs) folder, else the last one used, wherever it is on the computer.
+function suggest() {
+  const known = [...allFolders, ...logsFolders, ...settings.recent, ...settings.recentExtract]
+    .filter((f, i, a) => a.findIndex((x) => same(x, f)) === i);
+  if (action !== "logs") return guessFolder(fileName, known, root, settings.recent);
+  const last = guessFolder(fileName, known, root, settings.recentExtract);
+  if (last && includes(settings.recentExtract, last)) return last;
+  return guessFolder(fileName, logsFolders, root, settings.recent) || last;
 }
 
 function select(f, scroll = false) {
@@ -205,29 +216,27 @@ function folderRow(f) {
     same(f, suggested) ? el("span", { className: "tag", textContent: "Suggested" }) : null);
   row.dataset.path = f;
   row.setAttribute("aria-selected", String(same(f, selected)));
-  row.addEventListener("click", () => select(f));
-  row.addEventListener("dblclick", () => { select(f); save(); });
+  row.addEventListener("click", () => { picked = true; select(f); });
+  row.addEventListener("dblclick", () => { picked = true; select(f); save(); });
   return row;
 }
 
 function renderFolders() {
-  const list = candidates();
-  $("where-title").textContent = action === "logs" ? "Which logs folder?" : "Where to?";
-  const inList = (f) => list.some((x) => same(x, f));
+  const extracting = action === "logs";
+  $("where-title").textContent = extracting ? "Extract to?" : "Where to?";
 
-  suggested = guessFolder(fileName, list, root, settings.recent);
-  if (!selected || (action === "logs" && !inList(selected))) selected = suggested;
+  suggested = suggest();
+  if (!selected) selected = suggested;
 
-  // Recent pills: quick one-click picks that fit the current action.
-  const recent = [...browsed, ...settings.recent]
+  // Recent pills: quick one-click picks, the ones used for this action first.
+  const recent = [...browsed, ...(extracting ? settings.recentExtract : []), ...settings.recent]
     .filter((f, i, a) => a.findIndex((x) => same(x, f)) === i)
-    .filter((f) => (action === "logs" ? inList(f) : true))
     .slice(0, 6);
   $("recent").replaceChildren(...recent.map((f) => {
     const p = el("button", { type: "button", className: "pill", title: f, textContent: pieces(f).join(" › ") });
     p.dataset.path = f;
     p.setAttribute("aria-pressed", String(same(f, selected)));
-    p.addEventListener("click", () => { $("search").value = ""; renderFolders(); select(f, true); });
+    p.addEventListener("click", () => { picked = true; $("search").value = ""; renderFolders(); select(f, true); });
     return p;
   }));
 
@@ -243,15 +252,17 @@ function renderFolders() {
     box.append(el("div", { className: "group", textContent: title }));
     for (const f of items) { box.append(folderRow(f)); visible.push(f); }
   };
-  const extra = browsed.filter((b) => !inList(b) && match(b));
-  section("Picked with Browse", extra);
-  section(action === "logs" ? "Logs folders" : "All folders", list.filter(match));
+  const inProject = (f) => includes(allFolders, f) || includes(logsFolders, f);
+  section("Picked with Browse", browsed.filter((b) => !inProject(b) && match(b)));
+  if (extracting) section("Logs folders", logsFolders.filter(match));
+  section(extracting && logsFolders.length ? "Other folders" : "All folders",
+    allFolders.filter((f) => match(f) && !(extracting && includes(logsFolders, f))));
 
   if (!visible.length) {
     box.append(el("div", {
       className: "empty",
       textContent: words.length ? "No folder matches. Try fewer words or Browse…"
-        : action === "logs" ? `No "logs" folders under ${root}.` : "No folders found.",
+        : "No folders found. Use Browse…",
     }));
   }
   if (words.length && visible.length && !visible.some((f) => same(f, selected))) selected = visible[0];
@@ -270,7 +281,7 @@ function renderSummary() {
   const where = el("b", {}, pieces(selected).join(" › "));
   if (action === "logs") {
     const client = stemOf(fileName);
-    s.replaceChildren("Unzip into ", where, " › Extracted as ", el("b", { textContent: `${client}_date_time` }), " files");
+    s.replaceChildren("Unzip into ", where, isLogs(selected) ? " › Extracted" : "", " as ", el("b", { textContent: `${client}_date_time` }), " files");
     $("save").textContent = "Extract";
   } else {
     const ext = isZip ? fileExt : newType || fileExt;
@@ -287,14 +298,12 @@ async function browseFolder() {
     const { path } = await callHost({ cmd: "browse", initial: selected || root });
     showStatus("");
     if (!path) return;
-    if (action === "logs" && baseName(path).toLowerCase() !== "logs") {
-      showStatus(`Logs can only be extracted into a folder named "logs".\nPicked: ${path}`, "err");
-      return;
-    }
     browsed = [path, ...browsed.filter((b) => !same(b, path))];
     $("search").value = "";
-    selected = path;
+    selected = path; // picking it in the window is the choice: nothing left but Save
+    picked = true;
     renderFolders();
+    $("save").focus();
   } catch (e) {
     showStatus(e.message, "err");
   }
@@ -398,6 +407,7 @@ $("search").addEventListener("keydown", (e) => {
     if (!visible.length) return;
     const i = visible.findIndex((f) => same(f, selected));
     const next = e.key === "ArrowDown" ? Math.min(i + 1, visible.length - 1) : Math.max(i - 1, 0);
+    picked = true;
     select(visible[i < 0 ? 0 : next], true);
   } else if (e.key === "Enter") {
     e.preventDefault();
