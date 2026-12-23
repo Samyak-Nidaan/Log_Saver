@@ -331,6 +331,7 @@ const INLINE_CLAUSES = new Set(["LIMIT", "OFFSET", "FETCH", "UPDATE", "INSERT IN
   "UNION ALL", "UNION", "EXCEPT", "INTERSECT", "USING", "WHEN MATCHED", "WHEN NOT MATCHED"]);
 
 export const isKeyword = (w) => KEYWORDS.has(w.toUpperCase());
+export const isFunction = (w) => FUNCS.has(w.toUpperCase());
 
 const re = {
   ws: /\s+/y,
@@ -495,6 +496,14 @@ function sqlGlue(prev, t, table = false) {
   return operand && (t.t === "ph" || t.v[0] === "[");
 }
 
+// first word -> phrases starting with it, in matching order
+const PHRASES = new Map();
+for (const phrase of [...JOINS, ...CLAUSES]) {
+  const parts = phrase.split(" ");
+  if (!PHRASES.has(parts[0])) PHRASES.set(parts[0], []);
+  PHRASES.get(parts[0]).push({ phrase, parts });
+}
+
 export function formatSQL(text, { indent = "  ", minify = false, upper = true } = {}) {
   const toks = sqlTokens(text);
   const notes = [];
@@ -505,8 +514,7 @@ export function formatSQL(text, { indent = "  ", minify = false, upper = true } 
   const merged = [];
   for (let i = 0; i < toks.length; i++) {
     let hit = null;
-    for (const phrase of [...JOINS, ...CLAUSES]) {
-      const parts = phrase.split(" ");
+    for (const { phrase, parts } of PHRASES.get(kw(toks[i])) || []) {
       if (parts.every((p, k) => kw(toks[i + k]) === p)) { hit = phrase; break; }
     }
     if (hit) {

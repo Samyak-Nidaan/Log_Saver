@@ -406,8 +406,9 @@ function lintXML(text, add) {
   // & must start an entity
   const entities = (from, to) => {
     const amp = /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);)/g;
-    amp.lastIndex = from;
-    for (let m = amp.exec(text); m && m.index < to; m = amp.exec(text)) {
+    const part = text.slice(from, to); // not the whole text: this runs for every piece of it
+    for (let m = amp.exec(part); m; m = amp.exec(part)) {
+      m.index += from;
       const name = /^&([A-Za-z][\w.-]*);/.exec(text.slice(m.index, m.index + 40))?.[1];
       if (name && ownEntities) continue;
       if (name && HTML_ENTITIES[name]) {

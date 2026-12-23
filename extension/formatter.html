@@ -40,6 +40,7 @@
     <section class="pane">
       <div class="pane-head">
         <h2>Input</h2>
+        <button class="check-badge" id="check" type="button" hidden></button>
         <span class="spacer"></span>
         <button class="linkish" id="clear">Clear</button>
       </div>
@@ -62,8 +63,14 @@
         <button class="btn" id="copy">Copy</button>
         <button class="btn primary" id="save" title="Download it; Log Saver then asks which folder it goes to">Save as file&hellip;</button>
       </div>
-      <textarea id="output" class="code" spellcheck="false" wrap="off" readonly
-        placeholder="The formatted text appears here."></textarea>
+      <div class="editor" id="out-editor">
+        <div class="gutter" id="out-gutter" aria-hidden="true"></div>
+        <div class="editor-main">
+          <div class="marks" id="out-marks" aria-hidden="true"></div>
+          <textarea id="output" class="code" spellcheck="false" wrap="off" readonly aria-label="Output"
+            placeholder="The formatted text appears here."></textarea>
+        </div>
+      </div>
     </section>
   </main>
 

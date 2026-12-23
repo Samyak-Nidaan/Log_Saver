@@ -14,6 +14,7 @@ let lastKind = "";
 let timer;
 let jump = true; // go to the first problem: after opening, pasting, dropping a file or a fix
 const editor = createEditor({ root: $("editor"), box: $("input"), gutter: $("gutter"), marks: $("marks"), card: $("card") });
+const output = createEditor({ root: $("out-editor"), box: $("output"), gutter: $("out-gutter"), marks: $("out-marks") });
 editor.onfix = () => { jump = true; run(); };
 
 async function loadPrefs() {
@@ -48,7 +49,9 @@ function run() {
     $("output").classList.remove("stale");
     $("kind-tag").hidden = true;
     lastKind = "";
+    output.update("");
     showProblems("", [], jumpNow);
+    badge("");
     status("Paste something to format it.");
     setButtons();
     return;
@@ -62,7 +65,8 @@ function run() {
   } catch (e) {
     error = e;
   }
-  const problems = kind && (error || text.length <= LINT_MAX) ? lint(kind, text) : [];
+  const checked = !!kind && (!!error || text.length <= LINT_MAX);
+  const problems = checked ? lint(kind, text) : [];
   if (error instanceof FormatError && !problems.some((p) => p.severity === "error")) {
     problems.push({ from: error.pos, to: error.pos + 1, severity: "error", message: error.reason });
   }
@@ -80,7 +84,7 @@ function run() {
     $("kind-tag").textContent = result.kind.toUpperCase();
     const lines = result.output.split("\n").length;
     const auto = prefs.kind === "auto" ? " (detected automatically)" : "";
-    status([found, `${prefs.minify ? "Minified" : "Formatted"} ${result.kind.toUpperCase()}${auto}`, `${lines} line${lines === 1 ? "" : "s"}`, ...result.notes]
+    status([found || (checked ? "No problems" : ""), `${prefs.minify ? "Minified" : "Formatted"} ${result.kind.toUpperCase()}${auto}`, `${lines} line${lines === 1 ? "" : "s"}`, ...result.notes]
       .filter(Boolean).join(" · "), errors ? "err" : found ? "warn" : "ok");
   } else {
     if (kind !== lastKind) $("output").value = "";
@@ -89,12 +93,25 @@ function run() {
     else status(found ? `${kind.toUpperCase()} · ${found}, highlighted in the input` : error.message, "err");
   }
   $("kind-tag").hidden = !result;
+  output.update(lastKind);
   showProblems(kind, problems, jumpNow);
+  if (found) badge(found, errors ? "err" : "warn");
+  else if (checked) badge("✓ No problems", "ok");
+  else badge(kind ? "Too long to check" : "");
   setButtons();
 }
 
+// The result of the check, next to "Input". Clicking it goes to the next problem.
+function badge(text, kind = "") {
+  $("check").textContent = text;
+  $("check").className = `check-badge ${kind}`;
+  $("check").hidden = !text;
+  $("check").disabled = kind !== "err" && kind !== "warn";
+  $("check").title = $("check").disabled ? "" : "Show the next problem (F8)";
+}
+
 function showProblems(kind, problems, jumpNow) {
-  editor.update(problems, jumpNow);
+  editor.update(kind, problems, jumpNow);
   document.body.classList.toggle("has-errors", problems.some((p) => p.severity === "error"));
   $("next").hidden = !problems.length;
   const sure = problems.filter((p) => p.fix && !p.fix.guess).length;
@@ -115,7 +132,7 @@ function setButtons() {
 
 function later() {
   clearTimeout(timer);
-  timer = setTimeout(run, $("input").value.length > 500_000 ? 600 : 150);
+  timer = setTimeout(run, $("input").value.length > 200_000 ? 600 : 150);
   keepDraft();
 }
 
@@ -200,6 +217,7 @@ $("use").addEventListener("click", () => { $("input").value = $("output").value;
 $("copy").addEventListener("click", copy);
 $("save").addEventListener("click", save);
 $("next").addEventListener("click", () => editor.step(1));
+$("check").addEventListener("click", () => editor.step(1));
 
 // Drop a file onto the page to format its contents.
 document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });

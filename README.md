@@ -150,6 +150,10 @@ Everything runs inside the extension; nothing is sent anywhere.
   line, `AND` / `OR` and joins on their own lines, subqueries and `CASE` indented.
   Strings (also `''%%''` and `N'…'`), quoted names (`"…"`, `[…]`, `` `…` ``), placeholders
   (`:id`, `@@x`, `${x}`) and comments are left untouched; `GO` stays on its own line.
+- **Syntax colours** and line numbers in both panes: keywords, functions, strings, numbers,
+  comments, keys and variables. Text over 2 MB stays plain, to keep typing quick.
+- **Check result next to Input**: "✓ No problems", or the number of errors and warnings;
+  click it to go to the next one.
 - **Checks as you type** (linting). Every problem is highlighted on its own line, red for
   errors and orange for warnings, and a card on that line says what's wrong, shows the
   suggested change and applies it with one click (<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it).

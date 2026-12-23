@@ -19,6 +19,8 @@
   --ok-soft: #e6f4ea;
   --err: #c62828;
   --err-soft: #fdecea;
+  /* syntax colours (formatter) */
+  --c-kw: #1259aa; --c-fn: #7a3aa8; --c-st: #1f7a34; --c-nu: #b35a00; --c-co: #687386; --c-va: #a3265c; --c-ke: #0b6b7a; --c-li: #b3261e;
   --radius: 10px;
   --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
 }
@@ -42,6 +44,7 @@
     --ok-soft: #0d2a16;
     --err: #ff7b72;
     --err-soft: #3a1212;
+    --c-kw: #6fb1ff; --c-fn: #d2a8ff; --c-st: #8bd49c; --c-nu: #ffb066; --c-co: #8b96a8; --c-va: #ff9bc2; --c-ke: #7fdbe6; --c-li: #ff938a;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   }
 }
@@ -264,7 +267,7 @@ body.formatter .head .hints { color: var(--muted); font-size: 12px; }
 .fmt-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
 .pane:last-child { border-right: 0; }
-.pane-head { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.pane-head { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); min-height: 50px; box-sizing: border-box; }
 .pane-head h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .pane-head .btn { padding: 5px 10px; }
 .pane-head .tag[hidden] { display: none; }
@@ -274,8 +277,6 @@ textarea.code {
   background: var(--bg); color: var(--text); white-space: pre; overflow: auto;
 }
 textarea.code::placeholder { color: var(--muted); white-space: pre-wrap; }
-textarea.code[readonly] { background: var(--surface); }
-textarea.code.stale { opacity: .45; }
 /* Input with line numbers, highlighted problem lines and the fix card (editor.js; line height 20px) */
 .editor { flex: 1; min-height: 0; position: relative; display: flex; overflow: hidden; background: var(--bg); }
 .editor-main { flex: 1; min-width: 0; position: relative; display: flex; overflow: hidden; }
@@ -289,6 +290,26 @@ textarea.code.stale { opacity: .45; }
 .marks .band { position: absolute; left: 0; right: 0; height: 20px; background: var(--err-soft); }
 .marks .band.warning { background: var(--orange-soft); }
 .marks .row-mark { position: absolute; left: 0; top: 0; height: 20px; white-space: pre; color: transparent; }
+.marks .row-text { position: absolute; left: 0; top: 0; height: 20px; white-space: pre; color: var(--text); }
+#out-editor { background: var(--surface); }
+#out-editor:has(.stale) .editor-main { opacity: .45; }
+/* Coloured text shows through from .marks; the textarea keeps the cursor and the selection. */
+.editor.colored textarea.code { color: transparent; caret-color: var(--text); }
+.editor.colored textarea.code::selection { color: transparent; background: rgba(59, 130, 246, .35); }
+.row-text .kw { color: var(--c-kw); }
+.row-text .fn { color: var(--c-fn); }
+.row-text .st { color: var(--c-st); }
+.row-text .nu { color: var(--c-nu); }
+.row-text .co { color: var(--c-co); }
+.row-text .va { color: var(--c-va); }
+.row-text .ke { color: var(--c-ke); }
+.row-text .li { color: var(--c-li); }
+.check-badge { padding: 2px 9px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.check-badge:disabled { cursor: default; }
+.check-badge[hidden] { display: none; }
+.check-badge.ok { background: var(--ok-soft); color: var(--ok); }
+.check-badge.err { background: var(--err-soft); color: var(--err); }
+.check-badge.warn { background: var(--orange-soft); color: var(--orange-text); }
 .marks u { text-decoration: underline wavy var(--err) 1.5px; text-decoration-skip-ink: none; text-underline-offset: 3px; }
 .marks u.warning { text-decoration-color: var(--orange); }
 .fix-card {
@@ -326,9 +347,8 @@ body.formatter.drop .fmt-panes { outline: 3px dashed var(--orange); outline-offs
   .fmt-panes { grid-template-columns: 1fr; grid-template-rows: minmax(90px, 2fr) minmax(120px, 3fr); }
   .pane { border-right: 0; }
   .pane + .pane { border-top: 1px solid var(--border); }
-  .pane-head { padding: 6px 10px; gap: 6px; }
+  .pane-head { padding: 6px 10px; gap: 6px; min-height: 0; }
   .pane-head .btn { padding: 4px 8px; font-size: 12.5px; }
-  textarea#output { padding: 10px 12px; font-size: 12.5px; }
   body.has-errors .fmt-panes { grid-template-rows: minmax(150px, 3fr) minmax(90px, 2fr); } /* more room to fix */
   .fmt-status { padding: 7px 12px; font-size: 12.5px; }
 }
