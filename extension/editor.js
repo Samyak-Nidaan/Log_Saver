@@ -333,7 +333,13 @@ export function createEditor({ root, box, gutter, marks, card = el("div", { hidd
     length = box.value.length;
     draw();
   }
-  new ResizeObserver(() => { ch = 0; draw(); }).observe(box);
+  // On the next frame: draw() can change the line numbers' width, and so the size being
+  // observed, which the browser reports as an error ("ResizeObserver loop completed…").
+  let resized = 0;
+  new ResizeObserver(() => {
+    ch = 0;
+    resized ||= requestAnimationFrame(() => { resized = 0; draw(); });
+  }).observe(box);
   // Clicking or moving onto a problem line explains that line.
   const moved = () => {
     if (!problems.length) return;
